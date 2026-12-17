@@ -10,6 +10,7 @@
      Smartsheet orders live in "orders" under ids starting with "ord", as part = "PARTNO|QTY|NAME" plus at: they are the ORDERED list, never clear them on an update.
      NEED TO ORDER = balance 0, ran out in the app (issues) or between two sheets (meta.zeroFrom), and no order recorded since it ran out.
      Update: rewrite stock.json only. First record = {id,updated,zeroFrom:{part no: "YYYY-MM-DD" date of the PREVIOUS sheet, for each item that was above 0 there and is 0 now; keep older entries while the item is still 0},newOne:[part nos that dropped to 1 since the last sheet]}; then one record per item.
+     sig = the item's SIG number, from the user's "SIG - DS" list: carry it over for every item on an update.
      photos.json is keyed by part no. -->
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0c1224,#eef1fb);--mut:light-dark(#535c74,#a3adc8);--soft:light-dark(#eef2ff,#151b30);--line:light-dark(#d5dcf2,#2a3354);--blue:#1240e0;--link:light-dark(#1240e0,#92aaff);--red:light-dark(#c8102e,#ff6b7e);--redbg:light-dark(#ffe9ec,#3a121b);--amb:light-dark(#8a5200,#ffc46b);--ok:light-dark(#0a6b3d,#62d79c)}
@@ -124,7 +125,7 @@ const place=i=>{const l=loc(i);return l.length?l.map(x=>x[0]).join(' + '):i.bin}
 const one=()=>D.filter(i=>i.q===1);
 const cls=i=>i.q===0?'z':i.q<i.min?'l':'';
 const gq=i=>'https://www.google.com/search?udm=2&q='+encodeURIComponent(i.b+' '+(i.t.split('|')[0].trim()||i.n));
-const row=(i,o,f)=>`<li><button class="row" data-p="${E(i.p)}"><span class="th" data-ph="${E(i.p)}">${img(i)}</span><span><b><bdi dir="ltr">${E(i.p)}</bdi></b><span class="nm"><bdi dir="ltr">${E(i.n)}</bdi></span>${pend[i.p]?'<span class="tag l">مستني تأكيد Submit</span>':''}${ordered(i)?`<span class="tag ok">اتطلب يوم <bdi dir="ltr">${stampOf(ordered(i).at)[0]}</bdi></span>`:''}${
+const row=(i,o,f)=>`<li><button class="row" data-p="${E(i.p)}"><span class="th" data-ph="${E(i.p)}">${img(i)}</span><span><b><bdi dir="ltr">${E(i.p)}</bdi></b>${i.sig&&i.sig!==i.p?`<span>SIG <bdi dir="ltr">${E(i.sig)}</bdi></span>`:''}<span class="nm"><bdi dir="ltr">${E(i.n)}</bdi></span>${pend[i.p]?'<span class="tag l">مستني تأكيد Submit</span>':''}${ordered(i)?`<span class="tag ok">اتطلب يوم <bdi dir="ltr">${stampOf(ordered(i).at)[0]}</bdi></span>`:''}${
  i.q===0?(i.eq&&i.eq.q>0?`<span class="tag">فيه بديل رصيده ${i.eq.q}</span>`:i.min>0?`<span class="tag z">المطلوب ${i.min}</span>`:i.first?'<span>مش موجود في شيت المخزن</span>':place(i)?`<span>مكانه <bdi dir="ltr">${E(place(i))}</bdi></span>`:''):i.q<i.min?`<span class="tag l">المطلوب ${i.min}</span>`:place(i)?`<span>مكانه <bdi dir="ltr">${E(place(i))}</bdi></span>`:''}</span><span class="qty ${cls(i)}">${i.q}</span></button>${
  o?`<button class="btn p" data-p="${E(i.p)}" aria-label="اطلب ${E(i.p)}">اطلب</button>`:''}${f?`<button class="btn p" data-p="${E(i.p)}" aria-label="صرف ${E(i.p)}">صرف</button>`:''}</li>`;
 const setPick=i=>{if(pick.p!==i.p)pick={p:i.p,n:1,l:'',x:'',a:'',mc:'',ln:'',oq:String(pend[i.p]?.q||''),oby:who};return''};
@@ -135,7 +136,7 @@ ${orderBox(i)}
 ${issueBox(i)}
 ${altBox(i)}
 ${i.eq?`<div class="sub"><b>بديل مكتوب في الشيت:</b> <bdi dir="ltr">${E(i.eq.p)}</bdi>، رصيده ${i.eq.q}، مكانه ${E(i.eq.bin)}<br><bdi dir="ltr">${E(i.eq.n)}</bdi></div>`:''}
-<dl>${[['مكان التخزين',loc(i).length>1?loc(i).map(x=>`${x[0]} (${x[1]})`).join(' + '):place(i)],['الكود / Order No.',i.t],['رقم المورد',i.alt&&i.alt!==i.p?i.alt:''],['الماركة',i.b],['المطلوب MRQ',i.min||''],['رقم بديل',i.sub.join('، ')],['رقم المخزن',i.mat&&i.mat!==i.p?i.mat:''],['المكن',i.m],['ملاحظة',i.eq?i.note.split('; ').filter(x=>!x.startsWith('Substitute')).join('; '):i.note]].filter(x=>x[1]!=='').map(x=>`<dt>${x[0]}</dt><dd><bdi dir="auto">${E(x[1])}</bdi></dd>`).join('')}</dl></div></article>`;
+<dl>${[['مكان التخزين',loc(i).length>1?loc(i).map(x=>`${x[0]} (${x[1]})`).join(' + '):place(i)],['رقم SIG',i.sig||''],['الكود / Order No.',i.t],['رقم المورد',i.alt&&i.alt!==i.p?i.alt:''],['الماركة',i.b],['المطلوب MRQ',i.min||''],['رقم بديل',i.sub.join('، ')],['رقم المخزن',i.mat&&i.mat!==i.p?i.mat:''],['المكن',i.m],['ملاحظة',i.eq?i.note.split('; ').filter(x=>!x.startsWith('Substitute')).join('; '):i.note]].filter(x=>x[1]!=='').map(x=>`<dt>${x[0]}</dt><dd><bdi dir="auto">${E(x[1])}</bdi></dd>`).join('')}</dl></div></article>`;
 // places offered as one-tap choices: REPAIRED first, then places already used
 const places=()=>[...new Set(['REPAIRED',...issues.map(x=>x.place).filter(Boolean)])].slice(0,4);
 const whoFor=i=>{
@@ -250,7 +251,7 @@ document.addEventListener('click',async e=>{const o=e.target.closest('a[data-ord
  else if(b.id==='copylog')copy('Part No.\tDescription\tQty issued\tFrom\tFrom stock\tMachine\tLine\tIssued by\tDate\tTime\tSince last sheet\n'+logList().map(x=>[x.part,D.find(i=>i.p===x.part)?.n,x.qty,locName(x),x.place?'No':'Yes',info[x.id]?.mc,info[x.id]?.ln,info[x.id]?.by,...stampOf(x.at),cur(x)?'Yes':'No'].join('\t')).join('\n'),logList().length)
  else if(b.dataset.p){msg=amsg=omsg=null;askDel='';pick.p='';opener=b.dataset.p;$('body').innerHTML=detail(D.find(i=>i.p===opener));$('dlg').showModal();$('dlg').scrollTop=0}
  else if(b.id==='close')$('dlg').close();else if(b.id==='more'){shown=1e4;draw()}
- else if(b.id==='copy'){const a=need();copy('Part No.\tDescription\tType / Order No.\tBrand\tMRQ\tOther Part No.\n'+a.map(i=>[i.p,i.n,i.t,i.b,i.min||'',(alts[i.p]||[]).map(x=>x.n).join(' / ')].join('\t')).join('\n'),a.length)}});
+ else if(b.id==='copy'){const a=need();copy('Part No.\tDescription\tType / Order No.\tBrand\tMRQ\tSIG No.\tOther Part No.\n'+a.map(i=>[i.p,i.n,i.t,i.b,i.min||'',i.sig||'',(alts[i.p]||[]).map(x=>x.n).join(' / ')].join('\t')).join('\n'),a.length)}});
 let inst=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;$('inst').hidden=false});$('inst').onclick=async()=>{inst?.prompt();await inst?.userChoice;$('inst').hidden=true};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
@@ -279,7 +280,7 @@ try{who=localStorage.getItem('spares-who')||''}catch{}
 let ready;const loadedP=new Promise(r=>ready=r);
 (async()=>{
  try{const r=await fetch('stock.json');if(!r.ok)throw 0;const a=await r.json();meta=a[0];
-  D=a.slice(1).map(i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,q:i.q},np:norm(i.p),ids0:[i.p,i.alt,i.mat,...i.t.split('|')].map(norm).filter(Boolean),h0:norm([i.p,i.alt,i.mat,i.t,i.n,i.b,...i.sub,i.eq?.p||''].join(' '))}));
+  D=a.slice(1).map(i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,q:i.q},np:norm(i.p),ids0:[i.p,i.sig||'',i.alt,i.mat,...i.t.split('|')].map(norm).filter(Boolean),h0:norm([i.p,i.sig||'',i.alt,i.mat,i.t,i.n,i.b,...i.sub,i.eq?.p||''].join(' '))}));
   index();meta.id??=meta.updated;stamp();draw();ready()}
  catch{$('main').innerHTML='<p class="empty">الأرصدة ما حمّلتش. اقفل الصفحة وافتحها تاني.</p>';return}
  try{P=Object.fromEntries(await (await fetch('photos.json')).json())}catch{}
