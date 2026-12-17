@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
 <!-- GitHub version. Shared issues are in Firebase Realtime Database (config.js + README.md).
-     Issues (صرف) live in db path "issues" as {part,loc:s|rfi|s2,qty,base,at}; balance shown = sheet minus issues whose base == meta.id. A new sheet needs a NEW meta.id, which starts issues from zero; first list the old issues and tell the user, then delete them.
+     Issues (صرف) live in db path "issues" as {part,loc:s|rfi|s2,qty,base,at}; balance shown = sheet minus issues whose base == meta.id. An issue of a ZERO STOCK item from a typed place (e.g. REPAIRED) is stored with part = "PARTNO|PLACE" (fits the database rules) and never lowers the balance. A new sheet needs a NEW meta.id, which starts issues from zero; first list the old issues and tell the user, then delete them.
      Update: rewrite stock.json only (first record = {id,updated,newZero:[part nos that reached 0 since the last sheet],newOne:[part nos that dropped to 1 since the last sheet]}; then one record per item).
      photos.json is keyed by part no. After an update delete db docs in "orders" whose item is back in stock. -->
 <style>
@@ -90,6 +90,7 @@ dt,dd{margin:0;padding:8px 0;border-bottom:1px solid var(--line)}dt{color:var(--
 .iss .ln{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
 .stp{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px}.stp button{width:48px;height:48px;border:0;background:none;font-size:26px;line-height:1}.stp button:disabled,.btn:disabled{opacity:.4;cursor:default}.stp output{min-width:34px;text-align:center;font-size:22px;font-weight:700}
 .go{flex:1 1 120px;min-height:50px!important;font-size:19px;font-weight:700!important}.iss p{margin:10px 0 0}.lnk{border:0;background:none;color:var(--link);text-decoration:underline;min-height:44px;padding:0 8px;font-weight:700}
+.iplace{flex:1 1 190px;height:50px;font-size:18px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px}.chip{min-height:50px}
 .log{list-style:none;margin:0;padding:0}.log li{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:10px 0}.log strong{font-size:24px;min-width:30px;text-align:center;color:var(--red)}.log div{flex:1}.log .btn{flex:none;max-width:118px;min-height:52px;font-size:14px;line-height:1.3;padding:6px 10px;border-color:var(--link);color:var(--link)}.log span{display:block;font-size:14px;color:var(--mut)}
 .sub{border:2px solid var(--link);border-radius:12px;padding:10px 14px;margin-top:12px}
 dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);width:min(860px,calc(100vw - 20px));max-height:92dvh;padding:14px 16px 24px;overflow:auto}
@@ -107,10 +108,10 @@ const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'
 // letter O and digit 0 are treated alike: the sheet itself mixes them (6ES7 972-OBA41)
 const norm=s=>String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toUpperCase().replace(/O/g,'0').replace(/[^A-Z0-9\u0621-\u064A]/g,'');
 let D=[],meta={},P={},photosReady=false,view='home',brand='',hideDone=false,shown=60,orders={},db=null,opener=null;
-let issues=[],live=false,dbOff=false,noWrite=false,busy=false,pick={p:'',n:1,l:''},msg=null;
+let issues=[],live=false,dbOff=false,noWrite=false,busy=false,pick={p:'',n:1,l:'',x:''},msg=null;
 const LOC={s:i=>i.bin||'المخزن',rfi:()=>'RFI',s2:()=>'Sub. 2'};
 function calc(){for(const i of D)Object.assign(i,i.raw);
- for(const x of issues){const i=D.find(d=>d.p===x.part);if(i&&LOC[x.loc])i[x.loc]=Math.max(0,i[x.loc]-x.qty)}
+ for(const x of issues){if(x.place)continue;const i=D.find(d=>d.p===x.part);if(i&&LOC[x.loc])i[x.loc]=Math.max(0,i[x.loc]-x.qty)}
  for(const i of D)i.q=i.raw.q-['s','rfi','s2'].reduce((t,k)=>t+i.raw[k]-i[k],0)}
 const key=p=>p.replace(/[^A-Za-z0-9]/g,'-');
 const zero=()=>D.filter(i=>i.q===0),low=()=>D.filter(i=>i.q>0&&i.q<i.min);
@@ -123,17 +124,18 @@ const cls=i=>i.q===0?'z':i.q<i.min?'l':'';
 const gq=i=>'https://www.google.com/search?udm=2&q='+encodeURIComponent(i.b+' '+(i.t.split('|')[0].trim()||i.n));
 const row=(i,o,f)=>`<li class="${o&&orders[key(i.p)]?'done':''}"><button class="row" data-p="${E(i.p)}"><span class="th" data-ph="${E(i.p)}">${img(i)}</span><span><b><bdi dir="ltr">${E(i.p)}</bdi></b><span class="nm"><bdi dir="ltr">${E(i.n)}</bdi></span>${
  i.q===0?(i.eq&&i.eq.q>0?`<span class="tag">فيه بديل رصيده ${i.eq.q}</span>`:i.min>0?`<span class="tag z">المطلوب ${i.min}</span>`:i.first?'<span>مش موجود في شيت المخزن</span>':place(i)?`<span>مكانه <bdi dir="ltr">${E(place(i))}</bdi></span>`:''):i.q<i.min?`<span class="tag l">المطلوب ${i.min}</span>`:place(i)?`<span>مكانه <bdi dir="ltr">${E(place(i))}</bdi></span>`:''}</span><span class="qty ${cls(i)}">${i.q}</span></button>${
- o&&db&&!noWrite?`<label class="ord"><input type="checkbox" data-o="${E(i.p)}" ${orders[key(i.p)]?'checked':''}>اتطلب</label>`:''}${f&&i.q>0?`<button class="btn p" data-p="${E(i.p)}" aria-label="صرف ${E(i.p)}">صرف</button>`:''}</li>`;
+ o&&db&&!noWrite?`<label class="ord"><input type="checkbox" data-o="${E(i.p)}" ${orders[key(i.p)]?'checked':''}>اتطلب</label>`:''}${f?`<button class="btn p" data-p="${E(i.p)}" aria-label="صرف ${E(i.p)}">صرف</button>`:''}</li>`;
 const detail=i=>`<article class="item"><figure class="pic"><div data-ph="${E(i.p)}">${img(i)}</div><figcaption>${i.ph===2?'صورة من نفس السلسلة، ممكن تختلف عن القطعة بالظبط. ':i.ph?'الصورة للاسترشاد، راجع الكود قبل الطلب. ':''}<a href="${gq(i)}" target="_blank" rel="noopener">صور أكتر على جوجل</a></figcaption></figure><div>
 <h2><bdi dir="ltr">${E(i.n)}</bdi></h2><p class="pn">بارت نمبر <b><bdi dir="ltr">${E(i.p)}</bdi></b></p>
 <div class="tot ${i.q?'':'no'}"><strong class="${cls(i)}">${i.q}</strong><p>TOTAL STOCK<small>${i.q===0?'خلصان، محتاج يتطلب':i.q<i.min?`أقل من المطلوب (${i.min})`:'متوفر'}</small></p></div>
 ${issueBox(i)}
 ${i.eq?`<div class="sub"><b>بديل مكتوب في الشيت:</b> <bdi dir="ltr">${E(i.eq.p)}</bdi>، رصيده ${i.eq.q}، مكانه ${E(i.eq.bin)}<br><bdi dir="ltr">${E(i.eq.n)}</bdi></div>`:''}
 <dl>${[['مكان التخزين',loc(i).length>1?loc(i).map(x=>`${x[0]} (${x[1]})`).join(' + '):place(i)],['الكود / Order No.',i.t],['رقم المورد',i.alt&&i.alt!==i.p?i.alt:''],['الماركة',i.b],['المطلوب MRQ',i.min||''],['رقم بديل',i.sub.join('، ')],['رقم المخزن',i.mat&&i.mat!==i.p?i.mat:''],['المكن',i.m],['ملاحظة',i.eq?i.note.split('; ').filter(x=>!x.startsWith('Substitute')).join('; '):i.note]].filter(x=>x[1]!=='').map(x=>`<dt>${x[0]}</dt><dd><bdi dir="auto">${E(x[1])}</bdi></dd>`).join('')}</dl></div></article>`;
-const issueBox=i=>{const ks=Object.keys(LOC).filter(k=>i[k]>0);if(pick.p!==i.p)pick={p:i.p,n:1,l:''};if(!ks.includes(pick.l))pick.l=ks[0]||'';const mx=pick.l?i[pick.l]:0;pick.n=Math.min(Math.max(1,pick.n),mx||1);
+// places offered as one-tap choices: REPAIRED first, then places already used
+const places=()=>[...new Set(['REPAIRED',...issues.map(x=>x.place).filter(Boolean)])].slice(0,4);
+const issueBox=i=>{const ks=Object.keys(LOC).filter(k=>i[k]>0);if(pick.p!==i.p)pick={p:i.p,n:1,l:'',x:''};if(!ks.includes(pick.l))pick.l=ks[0]||'';const z=!i.q,mx=z?99:i[pick.l];pick.n=Math.min(Math.max(1,pick.n),mx||1);
  const m=msg&&msg.p===i.p?`<p role="status">${E(msg.t)}${msg.id?` <button class="lnk" data-undo="${E(msg.id)}">تراجع</button>`:''}</p>`:'';
- if(!i.q&&!m)return'';
- return`<div class="iss"><b>صرف من المخزن</b>${!i.q?'':!CFG?'<p>الصرف لسه ما اتفعلش: قاعدة البيانات المشتركة مش متوصلة.</p>':!live?`<p>${dbOff?'مفيش اتصال بقاعدة البيانات. اتأكد من النت وافتح الصفحة تاني.':'بيوصّل بالمخزن…'}</p>`:`<div class="ln"><div class="stp"><button data-st="1" aria-label="زوّد الكمية" ${pick.n>=mx?'disabled':''}>+</button><output aria-label="الكمية">${pick.n}</output><button data-st="-1" aria-label="قلل الكمية" ${pick.n<2?'disabled':''}>−</button></div>${ks.length>1?`<select id="iloc" aria-label="الصرف من">${ks.map(k=>`<option value="${k}" ${k===pick.l?'selected':''}>من ${E(LOC[k](i))} (${i[k]})</option>`).join('')}</select>`:''}<button class="btn p go" data-issue="${E(i.p)}" ${busy?'disabled':''}>${busy?'بيتسجل…':'صرف'}</button></div>`}${m}</div>`};
+ return`<div class="iss"><b>${z?'صرف من مكان تاني':'صرف من المخزن'}</b>${!CFG?'<p>الصرف لسه ما اتفعلش: قاعدة البيانات المشتركة مش متوصلة.</p>':!live?`<p>${dbOff?'مفيش اتصال بقاعدة البيانات. اتأكد من النت وافتح الصفحة تاني.':'بيوصّل بالمخزن…'}</p>`:`${z?`<p>رصيد المخزن صفر. لو القطعة موجودة في مكان تاني، اكتبه هنا.</p><div class="ln"><input class="iplace" type="text" maxlength="30" autocomplete="off" placeholder="مكان الصرف، زي REPAIRED" aria-label="مكان الصرف" value="${E(pick.x)}">${places().map(x=>`<button class="btn chip" data-place="${E(x)}"><bdi>${E(x)}</bdi></button>`).join('')}</div>`:''}<div class="ln"><div class="stp"><button data-st="1" aria-label="زوّد الكمية" ${pick.n>=mx?'disabled':''}>+</button><output aria-label="الكمية">${pick.n}</output><button data-st="-1" aria-label="قلل الكمية" ${pick.n<2?'disabled':''}>−</button></div>${ks.length>1?`<select id="iloc" aria-label="الصرف من">${ks.map(k=>`<option value="${k}" ${k===pick.l?'selected':''}>من ${E(LOC[k](i))} (${i[k]})</option>`).join('')}</select>`:''}<button class="btn p go" data-issue="${E(i.p)}" ${busy?'disabled':''}>${busy?'بيتسجل…':'صرف'}</button></div>`}${m}</div>`};
 const when=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleString('ar-EG-u-nu-latn',{day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'})};
 const list=(a,o,f)=>a.length?`<ul class="list">${a.slice(0,shown).map(i=>row(i,o,f)).join('')}</ul>${a.length>shown?`<button class="btn more" id="more">اعرض الباقي (${a.length-shown})</button>`:''}`:'<p class="empty">مفيش أصناف هنا.</p>';
 const brands=a=>`<select id="brand" aria-label="الماركة"><option value="">كل الماركات</option>${[...new Set(a.map(i=>i.b))].sort().map(b=>`<option ${b===brand?'selected':''}>${E(b)}</option>`).join('')}</select>`;
@@ -146,39 +148,43 @@ function tabs(){{const o=alertOne(),w=$('wa');w.hidden=!o.a.length;w.href=o.href
 const wa=(a,t)=>'https://wa.me/?text='+encodeURIComponent(`${t}\nتحديث ${fmt(meta.updated)}\n\n`+a.map(i=>`${i.p} - ${i.n}`).join('\n'));
 const alertOne=()=>{const n=one().filter(i=>(meta.newOne||[]).includes(i.p)||i.raw.q>1),a=n.length?n:one();return{n,a,href:wa(a,n.length?'تنبيه: أصناف رصيدها بقى 1':'أصناف رصيدها 1')}};
 const last=()=>{const {n,a,href}=alertOne();return a.length?`<div class="alert one"><strong>${a.length}</strong><p><b>${n.length?'صنف رصيدهم بقى 1':'صنف فاضل منهم قطعة واحدة'}</b>اطلبهم قبل ما يخلصوا.</p><button class="btn" data-v="one">اعرضهم</button><a class="btn w" target="_blank" rel="noopener" href="${E(href)}">ابعت على واتساب</a></div>`:''};
-const locName=x=>{const i=D.find(d=>d.p===x.part);return i&&LOC[x.loc]?LOC[x.loc](i):''};
-function refresh(){draw();if($('dlg').open&&opener){const t=$('dlg').scrollTop;$('body').innerHTML=detail(D.find(i=>i.p===opener));$('dlg').scrollTop=t}}
+const locName=x=>{if(x.place)return x.place;const i=D.find(d=>d.p===x.part);return i&&LOC[x.loc]?LOC[x.loc](i):''};
+function refresh(){const f=document.activeElement,k=f?.classList?.contains('iplace')?[!!f.closest('dialog'),f.selectionStart]:null;redraw();if(k){const n=document.querySelector((k[0]?'#body':'#main')+' .iplace');n?.focus();n?.setSelectionRange(k[1],k[1])}}
+function redraw(){draw();if($('dlg').open&&opener){const t=$('dlg').scrollTop;$('body').innerHTML=detail(D.find(i=>i.p===opener));$('dlg').scrollTop=t}}
 function pending(){return zero().filter(i=>!orders[key(i.p)]&&(!brand||i.b===brand))}
 function draw(){if(!D.length)return;tabs();const s=$('q').value.trim(),m=$('main');$('clr').hidden=!$('q').value;
  if(norm(s)){const r=search(s);
   m.innerHTML=r.length===1?detail(r[0]):r.length?`<h2>${r.length} نتيجة</h2><p class="hint">دوس على الصنف عشان تشوف كل بياناته.</p>${list(r,0,1)}`:`<div class="empty"><h2>البارت نمبر ده مش موجود في الشيت</h2><p class="hint">راجع الرقم، أو جرّب جزء منه أو كود الماركة زي <bdi>KL3062</bdi>.</p></div>`;return}
  if(view==='zero'){const a=zero().filter(i=>(!brand||i.b===brand)&&!(hideDone&&orders[key(i.p)])),d=zero().filter(i=>orders[key(i.p)]).length;
-  m.innerHTML=`<h2>${zero().length} صنف خلصان ومحتاج يتطلب</h2><p class="hint">${db&&!noWrite?`علّم على اللي طلبته. اتطلب ${d}، وفاضل ${zero().length-d}.`:'انسخ القايمة والصقها في إكسل أو إيميل.'}</p><div class="bar">${brands(zero())}<button class="btn p" id="copy">انسخ قايمة الطلب (${pending().length})</button>${db?`<button class="btn" id="hide" aria-pressed="${hideDone}">${hideDone?'اعرض الكل':'اخفي اللي اتطلب'}</button>`:''}</div>${list(a,1)}`}
+  m.innerHTML=`<h2>${zero().length} صنف خلصان ومحتاج يتطلب</h2><p class="hint">لو القطعة موجودة في REPAIRED أو مكان تاني، دوس على الصنف واصرفها من هناك.</p><p class="hint">${db&&!noWrite?`علّم على اللي طلبته. اتطلب ${d}، وفاضل ${zero().length-d}.`:'انسخ القايمة والصقها في إكسل أو إيميل.'}</p><div class="bar">${brands(zero())}<button class="btn p" id="copy">انسخ قايمة الطلب (${pending().length})</button>${db?`<button class="btn" id="hide" aria-pressed="${hideDone}">${hideDone?'اعرض الكل':'اخفي اللي اتطلب'}</button>`:''}</div>${list(a,1)}`}
  else if(view==='low')m.innerHTML=`<h2>رصيدهم أقل من المطلوب</h2><p class="hint">لسه فيهم رصيد، بس أقل من رقم MRQ المكتوب في الشيت.</p>${list(low())}`;
  else if(view==='one')m.innerHTML=`${last()}<h2>كل اللي رصيدهم 1</h2>${list(one())}`;
- else if(view==='log')m.innerHTML=`<h2>سجل الصرف</h2><p class="hint">دوس «تراجع» جنب أي عملية عشان كميتها ترجع للاستوك. السجل من شيت ${fmt(meta.updated)}. انسخه عشان تخصم نفس الكميات من ملف الإكسل.</p>${issues.length?`<div class="bar"><button class="btn p" id="copylog">انسخ السجل (${issues.length})</button></div><ul class="log">${issues.map(x=>`<li><strong>${x.qty}</strong><div><b><bdi dir="ltr">${E(x.part)}</bdi></b><span><bdi dir="ltr">${E(D.find(i=>i.p===x.part)?.n)}</bdi></span><span>من <bdi>${E(locName(x))}</bdi>، <bdi>${E(when(x.at))}</bdi></span></div>${noWrite?'':`<button class="btn" data-undo="${E(x.id)}">تراجع ورجّعه للاستوك</button>`}</li>`).join('')}</ul>`:'<p class="empty">لسه مفيش صرف.</p>'}`;
+ else if(view==='log')m.innerHTML=`<h2>سجل الصرف</h2><p class="hint">دوس «تراجع» جنب أي عملية عشان كميتها ترجع للاستوك. السجل من شيت ${fmt(meta.updated)}. انسخه عشان تخصم الكميات من ملف الإكسل، ما عدا المكتوب عليها «من بره رصيد المخزن».</p>${issues.length?`<div class="bar"><button class="btn p" id="copylog">انسخ السجل (${issues.length})</button></div><ul class="log">${issues.map(x=>`<li><strong>${x.qty}</strong><div><b><bdi dir="ltr">${E(x.part)}</bdi></b><span><bdi dir="ltr">${E(D.find(i=>i.p===x.part)?.n)}</bdi></span><span>من <bdi>${E(locName(x))}</bdi>، <bdi>${E(when(x.at))}</bdi></span>${x.place?'<span class="tag l">من بره رصيد المخزن</span>':''}</div>${noWrite?'':`<button class="btn" data-undo="${E(x.id)}">${x.place?'تراجع':'تراجع ورجّعه للاستوك'}</button>`}</li>`).join('')}</ul>`:'<p class="empty">لسه مفيش صرف.</p>'}`;
  else if(view==='all')m.innerHTML=`<h2>كل الأصناف</h2><div class="bar">${brands(D)}</div>${list(D.filter(i=>!brand||i.b===brand))}`;
  else{const nz=D.filter(i=>i.q===0&&((meta.newZero||[]).includes(i.p)||i.raw.q>0)),pr=zero().filter(i=>i.min>0&&!nz.includes(i)),eq=zero().filter(i=>i.eq&&i.eq.q>0);
-  m.innerHTML=`<div class="alert"><strong>${zero().length}</strong><p><b>صنف رصيدهم صفر</b>من ${D.length} صنف. ${low().length} كمان رصيدهم أقل من المطلوب.</p><button class="btn p" data-v="zero">افتح قايمة الطلب</button></div>${last()}${issues.length?`<div class="alert log1"><strong>${issues.reduce((t,x)=>t+x.qty,0)}</strong><p><b>قطعة اتصرفت من آخر شيت</b>اتخصمت من الرصيد هنا.</p><button class="btn" data-v="log">سجل الصرف</button></div>`:''}
+  m.innerHTML=`<div class="alert"><strong>${zero().length}</strong><p><b>صنف رصيدهم صفر</b>من ${D.length} صنف. ${low().length} كمان رصيدهم أقل من المطلوب.</p><button class="btn p" data-v="zero">افتح قايمة الطلب</button></div>${last()}${issues.length?`<div class="alert log1"><strong>${issues.reduce((t,x)=>t+x.qty,0)}</strong><p><b>قطعة اتصرفت من آخر شيت</b>كلها متسجلة في سجل الصرف.</p><button class="btn" data-v="log">سجل الصرف</button></div>`:''}
   ${nz.length?`<h2>خلصوا جديد</h2>${list(nz)}`:''}<h2>قرّبوا يخلصوا أو خلصوا وليهم MRQ</h2><p class="hint">دول الأولى بالطلب.</p>${list([...pr,...low()])}
   ${eq.length?`<h2>خلصانين بس ليهم بديل في المخزن</h2><p class="hint">راجع البديل قبل ما تطلب.</p>${list(eq)}`:''}`}
 }
 function go(v){view=v;brand='';shown=60;$('q').value='';try{history.replaceState(null,'','#'+v)}catch{}draw();scrollTo(0,0)}
 async function copy(t,n){try{await navigator.clipboard.writeText(t);toast(`اتنسخ ${n} صنف، الصقهم في إكسل`)}catch{toast('النسخ مش مسموح من هنا، افتح الأبلكيشن في المتصفح وجرّب تاني')}}
 const fail=e=>{if(/permission/i.test(e?.code||e))return'قاعدة البيانات رفضت التسجيل. راجع الـ Rules.';return e?.code==='slow'?'النت بطيء ولسه بيتسجل. استنى وما تكررش الصرف، ولما يتسجل الرصيد هيقل لوحده.':'الصرف ما اتسجلش والرصيد زي ما هو. جرّب تاني.'};
-async function issue(p){const i=D.find(d=>d.p===p);if(busy||!live||noWrite||!i||!(i[pick.l]>=pick.n))return;
- const x={part:p,loc:pick.l,qty:pick.n,base:meta.id,at:new Date().toISOString()};busy=true;msg=null;refresh();
- try{const ref=db.collection('issues').doc();await ref.set(x);if(!issues.some(y=>y.id===ref.id))issues=[{...x,id:ref.id},...issues];calc();pick.n=1;
-  msg={p,id:ref.id,t:`اتصرف ${x.qty} من ${locName(x)}. ${i.q===0?'الصنف خلص ونزل في ZERO STOCK.':i.q===1?'فاضل قطعة واحدة بس.':`الرصيد دلوقتي ${i.q}.`}`}}
+const split=x=>{const k=String(x.part).indexOf('|');return k<0?x:{...x,part:x.part.slice(0,k),place:x.part.slice(k+1)}};
+async function issue(p){const i=D.find(d=>d.p===p);if(busy||!live||noWrite||!i)return;const place=i.q?'':pick.x.replace(/[|\s]+/g,' ').trim();
+ if(!i.q&&!place){msg={p,t:'اكتب مكان الصرف الأول.'};refresh();document.querySelector(($('dlg').open?'#body':'#main')+' .iplace')?.focus();return}if(i.q&&!(i[pick.l]>=pick.n))return;
+ const x={part:place?p+'|'+place:p,loc:place?'s':pick.l,qty:pick.n,base:meta.id,at:new Date().toISOString()};busy=true;msg=null;refresh();
+ try{const ref=db.collection('issues').doc();await ref.set(x);if(!issues.some(y=>y.id===ref.id))issues=[split({...x,id:ref.id}),...issues];calc();pick.n=1;
+  msg={p,id:ref.id,t:place?`اتصرف ${x.qty} من ${place} واتسجل في سجل الصرف. رصيد المخزن زي ما هو.`:`اتصرف ${x.qty} من ${locName(x)}. ${i.q===0?'الصنف خلص ونزل في ZERO STOCK.':i.q===1?'فاضل قطعة واحدة بس.':`الرصيد دلوقتي ${i.q}.`}`}}
  catch(e){msg={p,t:fail(e)}}busy=false;refresh()}
 async function undo(id){const x=issues.find(y=>y.id===id);if(busy||!x)return;busy=true;
- try{await db.doc('issues/'+id).delete();issues=issues.filter(y=>y.id!==id);calc();msg={p:x.part,t:`رجّعنا ${x.qty} للاستوك. رصيد ${x.part} دلوقتي ${D.find(i=>i.p===x.part)?.q}.`};toast(msg.t)}catch(e){const t=fail(e)||'التراجع ما اتسجلش.';msg={p:x.part,t,id};toast('ما اتراجعش. جرّب تاني.')}busy=false;refresh()}
+ try{await db.doc('issues/'+id).delete();issues=issues.filter(y=>y.id!==id);calc();msg={p:x.part,t:x.place?`اتلغى صرف ${x.qty} من ${x.place}. رصيد المخزن زي ما هو.`:`رجّعنا ${x.qty} للاستوك. رصيد ${x.part} دلوقتي ${D.find(i=>i.p===x.part)?.q}.`};toast(msg.t)}catch(e){const t=fail(e)||'التراجع ما اتسجلش.';msg={p:x.part,t,id};toast('ما اتراجعش. جرّب تاني.')}busy=false;refresh()}
 let tt;const toast=s=>{const t=$('toast');t.textContent=s;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)};
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.v)go(b.dataset.v);else if(b.id==='bell')go('zero');else if(b.id==='clr'){$('q').value='';draw();$('q').focus()}
  else if(b.dataset.st){pick.n+=+b.dataset.st;refresh()}
+ else if(b.dataset.place){pick.x=b.dataset.place;msg=null;refresh()}
  else if(b.dataset.issue)issue(b.dataset.issue);else if(b.dataset.undo)undo(b.dataset.undo)
- else if(b.id==='copylog')copy('Part No.\tDescription\tQty issued\tFrom\tDate\n'+issues.map(x=>[x.part,D.find(i=>i.p===x.part)?.n,x.qty,locName(x),String(x.at).slice(0,10)].join('\t')).join('\n'),issues.length)
+ else if(b.id==='copylog')copy('Part No.\tDescription\tQty issued\tFrom\tDate\tFrom stock\n'+issues.map(x=>[x.part,D.find(i=>i.p===x.part)?.n,x.qty,locName(x),String(x.at).slice(0,10),x.place?'No':'Yes'].join('\t')).join('\n'),issues.length)
  else if(b.dataset.p){msg=null;pick.p='';opener=b.dataset.p;$('body').innerHTML=detail(D.find(i=>i.p===opener));$('dlg').showModal();$('dlg').scrollTop=0}
  else if(b.id==='close')$('dlg').close();else if(b.id==='more'){shown=1e4;draw()}else if(b.id==='hide'){hideDone=!hideDone;draw()}
  else if(b.id==='copy'){const a=pending();copy('Part No.\tDescription\tType / Order No.\tBrand\tMRQ\n'+a.map(i=>[i.p,i.n,i.t,i.b,i.min||''].join('\t')).join('\n'),a.length)}});
@@ -190,6 +196,7 @@ document.addEventListener('change',async e=>{const t=e.target;if(t.id==='iloc'){
  else if(t.dataset.o&&db){const k=key(t.dataset.o),on=t.checked,old=orders[k];t.disabled=true;
   try{const r=db.doc('orders/'+k);if(on)await r.set({part:t.dataset.o,at:new Date().toISOString()});else await r.delete();if(on)orders[k]=1;else delete orders[k]}
   catch{if(old)orders[k]=old;toast('العلامة ما اتحفظتش. جرّب تاني.')}draw()}});
+document.addEventListener('input',e=>{if(e.target.classList.contains('iplace'))pick.x=e.target.value});
 $('q').addEventListener('input',()=>{msg=null;shown=60;draw();window.claude?.hot?.snapshot?.(()=>({q:$('q').value,view}))});
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['home','zero','low','all','one','log'].includes(v)&&v!==view)go(v)});
 const start=s=>{if(s?.q)$('q').value=s.q;const v=s?.view||location.hash.slice(1);if(['home','zero','low','all','one','log'].includes(v))view=v;draw()};
@@ -218,6 +225,6 @@ let ready;const loadedP=new Promise(r=>ready=r);
  d.onLink(on=>{dbOff=!on;if(!on)live=false;stamp();refresh()});
  d.collection('orders').onSnapshot(s=>{db=d;orders=Object.fromEntries(s.docs.map(x=>[x.id,1]));if(view==='zero')draw()},()=>{});
  d.collection('issues').where('base','==',meta.id).onSnapshot(s=>{db=d;if(!s.metadata.fromCache){live=true;dbOff=false;stamp()}
-  issues=s.docs.map(x=>({...x.data(),id:x.id})).filter(x=>Number.isInteger(x.qty)&&x.qty>0).sort((a,b)=>String(b.at).localeCompare(String(a.at)));calc();if(!busy)refresh()},off)})();
+  issues=s.docs.map(x=>split({...x.data(),id:x.id})).filter(x=>Number.isInteger(x.qty)&&x.qty>0).sort((a,b)=>String(b.at).localeCompare(String(a.at)));calc();if(!busy)refresh()},off)})();
 }
 </script></body></html>
