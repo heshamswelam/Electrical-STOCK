@@ -73,7 +73,7 @@ ul.list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:re
 .more{margin:16px auto;display:flex}
 .empty{padding:36px 0;text-align:center}
 </style>
-<div class="in"><button class="btn" id="inst" style="margin-top:14px;width:100%" hidden>ثبّت الأبلكيشن على الموبايل</button></div>
+<div class="in"><button class="btn" id="inst" style="margin-top:14px;width:100%" hidden>ثبّت الأبلكيشن على الموبايل</button><button class="btn" id="ntf" style="margin-top:14px;width:100%" hidden></button></div>
 <main class="in" id="main"><p class="empty">بيحمّل الأرصدة…</p></main>
 <style>
 .item{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
@@ -190,7 +190,7 @@ const search=s=>{const n=norm(s),w=s.split(/\s+/).map(norm).filter(Boolean);
  const ex=D.filter(i=>i.ids.includes(n));if(ex.length)return ex;
  return D.filter(i=>i.h.includes(n)||w.every(x=>i.h.includes(x))).sort((a,b)=>b.np.startsWith(n)-a.np.startsWith(n))};
 const I={home:'<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>',all:'<path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/>',need:'<path d="M3 4h3l2 11h10l3-8H7"/><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/>',ordered:'<path d="M3 7h11v10H3zM14 10h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',log:'<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/>',low:'<path d="M4 6l6 6 4-4 6 8M20 10v6h-6"/>'};
-function tabs(){$('tabs').innerHTML=[['home','الرئيسية',''],['all','كل الأصناف',D.length],['need','NEED TO ORDER',need().length],['ordered','ORDERED',ords.length],['low','تحت المطلوب',low().length],['log','سجل الصرف',issues.length]].map(t=>`<button data-v="${t[0]}" aria-pressed="${!$('q').value.trim()&&view===t[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[t[0]]}</svg><span>${t[1]}</span><b>${t[2]}</b></button>`).join('');const n=need().length;$('bn').textContent=n;$('bn').hidden=!n}
+function tabs(){$('tabs').innerHTML=[['home','الرئيسية',''],['all','كل الأصناف',D.length],['need','NEED TO ORDER',need().length],['ordered','ORDERED',ords.length],['low','تحت المطلوب',low().length],['log','سجل الصرف',issues.length]].map(t=>`<button data-v="${t[0]}" aria-pressed="${!$('q').value.trim()&&view===t[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[t[0]]}</svg><span>${t[1]}</span><b>${t[2]}</b></button>`).join('');const n=need().length;$('bn').textContent=n;$('bn').hidden=!n;ntfBtn()}
 const alertOne=()=>{const n=one().filter(i=>(meta.newOne||[]).includes(i.p)||i.raw.q>1),a=n.length?n:one();return{n,a}};
 const last=()=>{const {n,a}=alertOne();return a.length?`<div class="alert one"><strong>${a.length}</strong><p><b>${n.length?'صنف رصيدهم بقى 1':'صنف فاضل منهم قطعة واحدة'}</b>اطلبهم قبل ما يخلصوا.</p><button class="btn" data-v="one">اعرضهم</button></div>`:''};
 const locName=x=>{if(x.place)return x.place;const i=D.find(d=>d.p===x.part);return i&&LOC[x.loc]?LOC[x.loc](i):''};
@@ -221,6 +221,28 @@ function go(v){view=v;brand='';lq='';askDel='';shown=60;$('q').value='';try{hist
 async function copy(t,n){try{await navigator.clipboard.writeText(t);toast(`اتنسخ ${n} صنف، الصقهم في إكسل`)}catch{toast('النسخ مش مسموح من هنا، افتح الأبلكيشن في المتصفح وجرّب تاني')}}
 const fail=e=>{if(/permission/i.test(e?.code||e))return'قاعدة البيانات رفضت التسجيل. راجع الـ Rules.';return e?.code==='slow'?'النت بطيء ولسه بيتسجل. استنى وما تكررش الصرف، ولما يتسجل الرصيد هيقل لوحده.':'الصرف ما اتسجلش والرصيد زي ما هو. جرّب تاني.'};
 const now=()=>new Date(db.time()).toISOString();
+// ---- notifications: this device is told about issues made on other devices. They arrive while the page is alive (open or in the background);
+// what was missed while it was closed is announced the next time it opens or refreshes.
+const LS={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+const canNtf='Notification' in window&&'serviceWorker' in navigator,ntfOn=()=>canNtf&&LS.get('spares-ntf')==='1'&&Notification.permission==='granted';
+const mine=new Set(JSON.parse(LS.get('spares-mine')||'[]'));const own=id=>{mine.add(id);LS.set('spares-mine',JSON.stringify([...mine].slice(-100)))};
+const ntfBtn=()=>{const b=$('ntf');b.hidden=!canNtf||!CFG||!!$('q').value.trim()||!(view==='log'||view==='home'&&!ntfOn());b.textContent=ntfOn()?'إشعارات الصرف شغالة. دوس عشان تقفلها':'فعّل إشعارات الصرف على الجهاز ده'};
+const pop=async(t,body,tag)=>{try{const g=await navigator.serviceWorker.ready;await g.showNotification(t,{body,tag,icon:'icons/icon-192.png',badge:'icons/icon-192.png',lang:'ar',dir:'rtl',data:'#log'});return true}catch{return false}};
+let telling=false;
+async function tell(){if(telling||!live)return;const seen=LS.get('spares-seen');if(!seen){LS.set('spares-seen',now());return}
+ if(!issues.some(x=>x.at>seen))return;telling=true;await new Promise(y=>setTimeout(y,1500));
+ const a=issues.filter(x=>x.at>seen),other=a.filter(x=>!mine.has(x.id)).reverse();if(a.length)LS.set('spares-seen',a.reduce((m,x)=>x.at>m?x.at:m,seen));telling=false;
+ if(!other.length)return;const line=x=>{const i=D.find(d=>d.p===x.part),f=info[x.id];return`${x.part} ${i?.n||''}${f?`\nماكينة ${f.mc}، خط ${f.ln}، صرفها ${f.by}`:''}${i&&!x.place?`\nالرصيد دلوقتي ${i.q}`:''}`};
+ if(!ntfOn()){toast(other.length>1?`اتصرف ${other.length} أصناف. شوف سجل الصرف.`:`اتصرف ${other[0].qty} من ${other[0].part}.`);return}
+ if(other.length>3)pop(`اتصرف ${other.length} عمليات من المخزن`,other.slice(-5).map(x=>`${x.qty} × ${x.part}${info[x.id]?' - '+info[x.id].by:''}`).join('\n'),'many-'+other.at(-1).id);
+ else for(const x of other)pop(`اتصرف ${x.qty} من المخزن`,line(x),x.id)}
+$('ntf').onclick=async()=>{if(ntfOn()){LS.set('spares-ntf','0');ntfBtn();return}
+ const p=await Notification.requestPermission();if(p!=='granted'){toast('الإشعارات مقفولة للصفحة دي. افتحها من إعدادات المتصفح وجرّب تاني.');return}
+ LS.set('spares-ntf','1');ntfBtn();if(!await pop('إشعارات الصرف اشتغلت','هيوصلك إشعار لما حد يصرف من جهاز تاني.','on'))toast('الإشعار ما ظهرش. اقفل التطبيق وافتحه وجرّب تاني.')};
+// ---- hourly refresh: picks up a new sheet or app version. Waits while someone is using the page.
+const HOUR=36e5,born=Date.now();let act=Date.now();for(const e of ['pointerdown','keydown','input'])addEventListener(e,()=>act=Date.now(),{passive:true,capture:true});
+const hourly=()=>{if(Date.now()-born<HOUR||Date.now()-act<3e5||busy||!navigator.onLine)return;location.reload()};
+setInterval(hourly,6e4);document.addEventListener('visibilitychange',()=>{if(!document.hidden)hourly()});
 // entries older than a year leave the log, judged by the server's clock. Those still lowering the balance stay until a new sheet replaces them.
 let pruned=false;
 async function prune(){if(pruned||!live||!db.synced())return;pruned=true;const d=new Date(db.time());d.setFullYear(d.getFullYear()-1);
@@ -242,7 +264,7 @@ async function issue(p){const i=D.find(d=>d.p===p);if(busy||!live||noWrite||!i)r
  if(miss){msg={p,t:miss[0]};refresh();document.querySelector(($('dlg').open?'#body ':'#main ')+miss[1])?.focus();return}
  try{localStorage.setItem('spares-who',by)}catch{}
  const x={part:place?p+'|'+place:p,loc:place?'s':pick.l,qty:pick.n,base:meta.id,at:now()};busy=true;msg=null;refresh();
- try{const ref=db.collection('issues').doc();await db.multi({['issues/'+ref.id]:x,['orders/inf'+ref.id]:{part:[mc,ln,by].join('|'),at:x.at}});info[ref.id]={mc,ln,by};if(!issues.some(y=>y.id===ref.id))issues=[split({...x,id:ref.id}),...issues];calc();pick.n=1;
+ try{const ref=db.collection('issues').doc();own(ref.id);await db.multi({['issues/'+ref.id]:x,['orders/inf'+ref.id]:{part:[mc,ln,by].join('|'),at:x.at}});info[ref.id]={mc,ln,by};if(!issues.some(y=>y.id===ref.id))issues=[split({...x,id:ref.id}),...issues];calc();pick.n=1;
   msg={p,id:ref.id,t:place?`اتصرف ${x.qty} من ${place} واتسجل في سجل الصرف. رصيد المخزن زي ما هو.`:`اتصرف ${x.qty} من ${locName(x)}. ${i.q===0?'الصنف خلص ونزل في NEED TO ORDER.':i.q===1?'فاضل قطعة واحدة بس.':`الرصيد دلوقتي ${i.q}.`}`}}
  catch(e){msg={p,t:fail(e)}}busy=false;refresh()}
 async function undo(id){const x=issues.find(y=>y.id===id);if(busy||!x)return;if(!cur(x)&&askDel!==id){askDel=id;refresh();return}askDel='';busy=true;
@@ -261,7 +283,7 @@ document.addEventListener('click',async e=>{const o=e.target.closest('a[data-ord
  else if(b.id==='close')$('dlg').close();else if(b.id==='more'){shown=1e4;draw()}
  else if(b.id==='copy'){const a=need();copy('Part No.\tDescription\tType / Order No.\tBrand\tMRQ\tSIG No.\tOther Part No.\n'+a.map(i=>[i.p,i.n,i.t,i.b,i.min||'',i.sig||'',(alts[i.p]||[]).map(x=>x.n).join(' / ')].join('\t')).join('\n'),a.length)}});
 let inst=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;$('inst').hidden=false});$('inst').onclick=async()=>{inst?.prompt();await inst?.userChoice;$('inst').hidden=true};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+ntfBtn();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
 document.addEventListener('change',async e=>{const t=e.target;if(t.id==='iloc'){pick.l=t.value;pick.n=1;refresh();return}
  if(t.id==='brand'){brand=t.value;draw()}
@@ -272,7 +294,7 @@ $('q').addEventListener('input',()=>{msg=amsg=omsg=null;askDel='';shown=60;draw(
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['home','need','ordered','low','all','one','log'].includes(v)&&v!==view)go(v)});
 const start=s=>{if(s?.q)$('q').value=s.q;const v=s?.view||location.hash.slice(1);if(['home','need','ordered','low','all','one','log'].includes(v))view=v;draw()};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
-const stamp=()=>{$('upd').textContent='آخر شيت: '+fmt(meta.updated)+(CFG&&dbOff?' (من غير خصم الصرف)':'')};
+const stamp=()=>{$('upd').textContent='آخر شيت: '+fmt(meta.updated)+' · اتحدّث '+stampOf(born)[1]+(CFG&&dbOff?' (من غير خصم الصرف)':'')};
 const script=u=>new Promise((y,n)=>{const x=document.createElement('script');x.src=u;x.onload=y;x.onerror=n;document.head.append(x)});
 // Firebase behind the small interface the page uses: collection().where().onSnapshot, doc().set/delete, onLink
 async function openDb(){const U='https://www.gstatic.com/firebasejs/10.12.2/firebase-';await script(U+'app-compat.js');await script(U+'database-compat.js');
@@ -298,6 +320,6 @@ let ready;const loadedP=new Promise(r=>ready=r);
  d.onLink(on=>{dbOff=!on;if(!on)live=false;stamp();refresh()});
  d.collection('orders').onSnapshot(s=>{db=d;readAlts(s.docs);if(!busy)refresh()},()=>{});
  d.collection('issues').onSnapshot(s=>{db=d;if(!s.metadata.fromCache){live=true;dbOff=false;stamp()}
-  issues=s.docs.map(x=>split({...x.data(),id:x.id})).filter(x=>Number.isInteger(x.qty)&&x.qty>0).sort((a,b)=>String(b.at).localeCompare(String(a.at)));calc();if(!busy)refresh();prune()},off)})();
+  issues=s.docs.map(x=>split({...x.data(),id:x.id})).filter(x=>Number.isInteger(x.qty)&&x.qty>0).sort((a,b)=>String(b.at).localeCompare(String(a.at)));calc();if(!busy)refresh();prune();if(!s.metadata.fromCache)tell()},off)})();
 }
 </script></body></html>

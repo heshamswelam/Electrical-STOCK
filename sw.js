@@ -1,4 +1,4 @@
-const P='electrical-',C=P+'v20';
+const P='electrical-',C=P+'v21';
 const SHELL=['./','index.html','config.js','stock.json','photos.json','manifest.webmanifest','icons/icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 // only this app's own caches: the motors app shares the same origin
@@ -10,3 +10,8 @@ self.addEventListener('fetch',e=>{
     catch(x){return (await c.match(e.request,{ignoreSearch:true}))||(e.request.mode==='navigate'?c.match('index.html'):Promise.reject(x))}
   }));
 });
+// a tap on a notification opens the issue log
+self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(async l=>{
+  const w=l.find(x=>x.url.startsWith(self.registration.scope));
+  if(w){await w.focus();return w.navigate?w.navigate(self.registration.scope+'#log').catch(()=>{}):0}
+  return self.clients.openWindow(self.registration.scope+'#log')}))});
