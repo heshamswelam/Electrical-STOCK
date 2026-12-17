@@ -1,4 +1,4 @@
-const P='electrical-',C=P+'v16';
+const P='electrical-',C=P+'v17';
 const SHELL=['./','index.html','config.js','stock.json','photos.json','manifest.webmanifest','icons/icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 // only this app's own caches: the motors app shares the same origin

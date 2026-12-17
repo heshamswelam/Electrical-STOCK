@@ -46,7 +46,7 @@ nav button[aria-pressed=true]{border-color:var(--link);color:var(--link);font-we
  <div class="top"><h1><bdi dir="ltr">Electrical STOCK</bdi><small id="upd">&nbsp;</small></h1>
  <button id="bell" aria-label="قايمة NEED TO ORDER"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8"/><path d="M10 21h4"/></svg><b id="bn"></b></button></div>
  <div class="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.5-4.5"/></svg>
- <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="اكتب البارت نمبر" aria-label="بحث بالبارت نمبر أو الكود أو الاسم"><button id="clr" aria-label="مسح البحث" hidden>×</button></div>
+ <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="اكتب البارت نمبر أو رقم SIG" aria-label="بحث بالبارت نمبر أو الكود أو الاسم"><button id="clr" aria-label="مسح البحث" hidden>×</button></div>
 </div></header>
 <nav><div class="in" id="tabs"></div></nav>
 <style>
@@ -79,7 +79,7 @@ ul.list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:re
 .pic{margin:0}.pic div{background:#fff;border:1px solid var(--line);border-radius:14px;aspect-ratio:4/3;display:grid;place-items:center;overflow:hidden;color:#535c74}
 .pic div{position:relative}.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:10px}#q::-webkit-search-cancel-button{display:none}.pic figcaption{font-size:14px;color:var(--mut);margin-top:6px}
 .pic a{color:var(--link);display:inline-block;padding-block:8px}
-.item h2{margin:0;font-size:22px;line-height:1.3}.pn{font-size:18px;margin:4px 0 12px;color:var(--mut)}.pn b{color:var(--ink)}
+.item h2{margin:0;font-size:22px;line-height:1.3}.pn{font-size:18px;margin:4px 0 12px;color:var(--mut)}.pn b{color:var(--ink)}.pn .sig,.row .sg{color:var(--link);font-weight:700}
 .tot{display:flex;align-items:center;gap:16px;background:var(--soft);border-radius:14px;padding:12px 18px}
 .tot.no{background:var(--redbg)}.tot strong{font-size:72px;line-height:1;color:var(--ok)}.tot p{margin:0;font-weight:700;font-size:18px}.tot small{display:block;font-weight:400;font-size:15px}
 dl{margin:14px 0 0;display:grid;grid-template-columns:max-content minmax(0,1fr)}
@@ -125,18 +125,18 @@ const place=i=>{const l=loc(i);return l.length?l.map(x=>x[0]).join(' + '):i.bin}
 const one=()=>D.filter(i=>i.q===1);
 const cls=i=>i.q===0?'z':i.q<i.min?'l':'';
 const gq=i=>'https://www.google.com/search?udm=2&q='+encodeURIComponent(i.b+' '+(i.t.split('|')[0].trim()||i.n));
-const row=(i,o,f)=>`<li><button class="row" data-p="${E(i.p)}"><span class="th" data-ph="${E(i.p)}">${img(i)}</span><span><b><bdi dir="ltr">${E(i.p)}</bdi></b>${i.sig&&i.sig!==i.p?`<span>SIG <bdi dir="ltr">${E(i.sig)}</bdi></span>`:''}<span class="nm"><bdi dir="ltr">${E(i.n)}</bdi></span>${pend[i.p]?'<span class="tag l">مستني تأكيد Submit</span>':''}${ordered(i)?`<span class="tag ok">اتطلب يوم <bdi dir="ltr">${stampOf(ordered(i).at)[0]}</bdi></span>`:''}${
+const row=(i,o,f)=>`<li><button class="row" data-p="${E(i.p)}"><span class="th" data-ph="${E(i.p)}">${img(i)}</span><span><b><bdi dir="ltr">${E(i.p)}</bdi></b>${i.sig?`<span class="sg">SIG <bdi dir="ltr">${E(i.sig)}</bdi></span>`:''}<span class="nm"><bdi dir="ltr">${E(i.n)}</bdi></span>${pend[i.p]?'<span class="tag l">مستني تأكيد Submit</span>':''}${ordered(i)?`<span class="tag ok">اتطلب يوم <bdi dir="ltr">${stampOf(ordered(i).at)[0]}</bdi></span>`:''}${
  i.q===0?(i.eq&&i.eq.q>0?`<span class="tag">فيه بديل رصيده ${i.eq.q}</span>`:i.min>0?`<span class="tag z">المطلوب ${i.min}</span>`:i.first?'<span>مش موجود في شيت المخزن</span>':place(i)?`<span>مكانه <bdi dir="ltr">${E(place(i))}</bdi></span>`:''):i.q<i.min?`<span class="tag l">المطلوب ${i.min}</span>`:place(i)?`<span>مكانه <bdi dir="ltr">${E(place(i))}</bdi></span>`:''}</span><span class="qty ${cls(i)}">${i.q}</span></button>${
  o?`<button class="btn p" data-p="${E(i.p)}" aria-label="اطلب ${E(i.p)}">اطلب</button>`:''}${f?`<button class="btn p" data-p="${E(i.p)}" aria-label="صرف ${E(i.p)}">صرف</button>`:''}</li>`;
 const setPick=i=>{if(pick.p!==i.p)pick={p:i.p,n:1,l:'',x:'',a:'',mc:'',ln:'',oq:String(pend[i.p]?.q||''),oby:who};return''};
 const detail=i=>setPick(i)+`<article class="item"><figure class="pic"><div data-ph="${E(i.p)}">${img(i)}</div><figcaption>${i.ph===2?'صورة من نفس السلسلة، ممكن تختلف عن القطعة بالظبط. ':i.ph?'الصورة للاسترشاد، راجع الكود قبل الطلب. ':''}<a href="${gq(i)}" target="_blank" rel="noopener">صور أكتر على جوجل</a></figcaption></figure><div>
-<h2><bdi dir="ltr">${E(i.n)}</bdi></h2><p class="pn">بارت نمبر <b><bdi dir="ltr">${E(i.p)}</bdi></b></p>
+<h2><bdi dir="ltr">${E(i.n)}</bdi></h2><p class="pn">بارت نمبر <b><bdi dir="ltr">${E(i.p)}</bdi></b>${i.sig?`<br>رقم SIG <b class="sig"><bdi dir="ltr">${E(i.sig)}</bdi></b>`:''}</p>
 <div class="tot ${i.q?'':'no'}"><strong class="${cls(i)}">${i.q}</strong><p>TOTAL STOCK<small>${i.q===0?'خلصان، محتاج يتطلب':i.q<i.min?`أقل من المطلوب (${i.min})`:'متوفر'}</small></p></div>
 ${orderBox(i)}
 ${issueBox(i)}
 ${altBox(i)}
 ${i.eq?`<div class="sub"><b>بديل مكتوب في الشيت:</b> <bdi dir="ltr">${E(i.eq.p)}</bdi>، رصيده ${i.eq.q}، مكانه ${E(i.eq.bin)}<br><bdi dir="ltr">${E(i.eq.n)}</bdi></div>`:''}
-<dl>${[['مكان التخزين',loc(i).length>1?loc(i).map(x=>`${x[0]} (${x[1]})`).join(' + '):place(i)],['رقم SIG',i.sig||''],['الكود / Order No.',i.t],['رقم المورد',i.alt&&i.alt!==i.p?i.alt:''],['الماركة',i.b],['المطلوب MRQ',i.min||''],['رقم بديل',i.sub.join('، ')],['رقم المخزن',i.mat&&i.mat!==i.p?i.mat:''],['المكن',i.m],['ملاحظة',i.eq?i.note.split('; ').filter(x=>!x.startsWith('Substitute')).join('; '):i.note]].filter(x=>x[1]!=='').map(x=>`<dt>${x[0]}</dt><dd><bdi dir="auto">${E(x[1])}</bdi></dd>`).join('')}</dl></div></article>`;
+<dl>${[['مكان التخزين',loc(i).length>1?loc(i).map(x=>`${x[0]} (${x[1]})`).join(' + '):place(i)],['الكود / Order No.',i.t],['رقم المورد',i.alt&&i.alt!==i.p?i.alt:''],['الماركة',i.b],['المطلوب MRQ',i.min||''],['رقم بديل',i.sub.join('، ')],['رقم المخزن',i.mat&&i.mat!==i.p?i.mat:''],['المكن',i.m],['ملاحظة',i.eq?i.note.split('; ').filter(x=>!x.startsWith('Substitute')).join('; '):i.note]].filter(x=>x[1]!=='').map(x=>`<dt>${x[0]}</dt><dd><bdi dir="auto">${E(x[1])}</bdi></dd>`).join('')}</dl></div></article>`;
 // places offered as one-tap choices: REPAIRED first, then places already used
 const places=()=>[...new Set(['REPAIRED',...issues.map(x=>x.place).filter(Boolean)])].slice(0,4);
 const whoFor=i=>{
