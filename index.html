@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
 <!-- GitHub version. Shared issues are in Firebase Realtime Database (config.js + README.md).
-     Issues (صرف) live in db path "issues" as {part,loc:s|rfi|s2,qty,base,at}; balance shown = sheet minus issues whose base == meta.id. An issue of a ZERO STOCK item from a typed place (e.g. REPAIRED) is stored with part = "PARTNO|PLACE" (fits the database rules) and never lowers the balance. A new sheet needs a NEW meta.id, which starts issues from zero; first list the old issues and tell the user, then delete them.
+     Issues (صرف) live in db path "issues" as {part,loc:s|rfi|s2,qty,base,at}; balance shown = sheet minus issues whose base == meta.id. An issue of a ZERO STOCK item from a typed place (e.g. REPAIRED) is stored with part = "PARTNO|PLACE" (fits the database rules) and never lowers the balance. Extra part numbers typed by users live in "orders" under ids starting with "alt", as part = "PARTNO|OTHERNO" (fits the database rules): they are permanent, never clear them on an update. A new sheet needs a NEW meta.id, which starts issues from zero; first list the old issues and tell the user, then delete them.
      Update: rewrite stock.json only (first record = {id,updated,newZero:[part nos that reached 0 since the last sheet],newOne:[part nos that dropped to 1 since the last sheet]}; then one record per item).
      photos.json is keyed by part no. After an update delete db docs in "orders" whose item is back in stock. -->
 <style>
@@ -90,7 +90,8 @@ dt,dd{margin:0;padding:8px 0;border-bottom:1px solid var(--line)}dt{color:var(--
 .iss .ln{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
 .stp{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px}.stp button{width:48px;height:48px;border:0;background:none;font-size:26px;line-height:1}.stp button:disabled,.btn:disabled{opacity:.4;cursor:default}.stp output{min-width:34px;text-align:center;font-size:22px;font-weight:700}
 .go{flex:1 1 120px;min-height:50px!important;font-size:19px;font-weight:700!important}.iss p{margin:10px 0 0}.lnk{border:0;background:none;color:var(--link);text-decoration:underline;min-height:44px;padding:0 8px;font-weight:700}
-.iplace{flex:1 1 190px;height:50px;font-size:18px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px}.chip{min-height:50px}
+.alt{border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-top:12px}.alt p{margin:10px 0 0}.alt ul{list-style:none;margin:4px 0 0;padding:0}.alt li{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;font-size:18px;border-bottom:1px solid var(--line)}.alt .ln{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.alt .btn{min-height:50px}.ialt{text-align:start}
+.iplace,.ialt{flex:1 1 190px;height:50px;font-size:18px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px}.chip{min-height:50px}
 .log{list-style:none;margin:0;padding:0}.log li{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:10px 0}.log strong{font-size:24px;min-width:30px;text-align:center;color:var(--red)}.log div{flex:1}.log .btn{flex:none;max-width:118px;min-height:52px;font-size:14px;line-height:1.3;padding:6px 10px;border-color:var(--link);color:var(--link)}.log span{display:block;font-size:14px;color:var(--mut)}
 .sub{border:2px solid var(--link);border-radius:12px;padding:10px 14px;margin-top:12px}
 dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);width:min(860px,calc(100vw - 20px));max-height:92dvh;padding:14px 16px 24px;overflow:auto}
@@ -108,7 +109,7 @@ const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'
 // letter O and digit 0 are treated alike: the sheet itself mixes them (6ES7 972-OBA41)
 const norm=s=>String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toUpperCase().replace(/O/g,'0').replace(/[^A-Z0-9\u0621-\u064A]/g,'');
 let D=[],meta={},P={},photosReady=false,view='home',brand='',hideDone=false,shown=60,orders={},db=null,opener=null;
-let issues=[],live=false,dbOff=false,noWrite=false,busy=false,pick={p:'',n:1,l:'',x:''},msg=null;
+let alts={},amsg=null,askDel='',issues=[],live=false,dbOff=false,noWrite=false,busy=false,pick={p:'',n:1,l:'',x:'',a:''},msg=null;
 const LOC={s:i=>i.bin||'المخزن',rfi:()=>'RFI',s2:()=>'Sub. 2'};
 function calc(){for(const i of D)Object.assign(i,i.raw);
  for(const x of issues){if(x.place)continue;const i=D.find(d=>d.p===x.part);if(i&&LOC[x.loc])i[x.loc]=Math.max(0,i[x.loc]-x.qty)}
@@ -129,16 +130,20 @@ const detail=i=>`<article class="item"><figure class="pic"><div data-ph="${E(i.p
 <h2><bdi dir="ltr">${E(i.n)}</bdi></h2><p class="pn">بارت نمبر <b><bdi dir="ltr">${E(i.p)}</bdi></b></p>
 <div class="tot ${i.q?'':'no'}"><strong class="${cls(i)}">${i.q}</strong><p>TOTAL STOCK<small>${i.q===0?'خلصان، محتاج يتطلب':i.q<i.min?`أقل من المطلوب (${i.min})`:'متوفر'}</small></p></div>
 ${issueBox(i)}
+${altBox(i)}
 ${i.eq?`<div class="sub"><b>بديل مكتوب في الشيت:</b> <bdi dir="ltr">${E(i.eq.p)}</bdi>، رصيده ${i.eq.q}، مكانه ${E(i.eq.bin)}<br><bdi dir="ltr">${E(i.eq.n)}</bdi></div>`:''}
 <dl>${[['مكان التخزين',loc(i).length>1?loc(i).map(x=>`${x[0]} (${x[1]})`).join(' + '):place(i)],['الكود / Order No.',i.t],['رقم المورد',i.alt&&i.alt!==i.p?i.alt:''],['الماركة',i.b],['المطلوب MRQ',i.min||''],['رقم بديل',i.sub.join('، ')],['رقم المخزن',i.mat&&i.mat!==i.p?i.mat:''],['المكن',i.m],['ملاحظة',i.eq?i.note.split('; ').filter(x=>!x.startsWith('Substitute')).join('; '):i.note]].filter(x=>x[1]!=='').map(x=>`<dt>${x[0]}</dt><dd><bdi dir="auto">${E(x[1])}</bdi></dd>`).join('')}</dl></div></article>`;
 // places offered as one-tap choices: REPAIRED first, then places already used
 const places=()=>[...new Set(['REPAIRED',...issues.map(x=>x.place).filter(Boolean)])].slice(0,4);
-const issueBox=i=>{const ks=Object.keys(LOC).filter(k=>i[k]>0);if(pick.p!==i.p)pick={p:i.p,n:1,l:'',x:''};if(!ks.includes(pick.l))pick.l=ks[0]||'';const z=!i.q,mx=z?99:i[pick.l];pick.n=Math.min(Math.max(1,pick.n),mx||1);
+const issueBox=i=>{const ks=Object.keys(LOC).filter(k=>i[k]>0);if(pick.p!==i.p)pick={p:i.p,n:1,l:'',x:'',a:''};if(!ks.includes(pick.l))pick.l=ks[0]||'';const z=!i.q,mx=z?99:i[pick.l];pick.n=Math.min(Math.max(1,pick.n),mx||1);
  const m=msg&&msg.p===i.p?`<p role="status">${E(msg.t)}${msg.id?` <button class="lnk" data-undo="${E(msg.id)}">تراجع</button>`:''}</p>`:'';
- return`<div class="iss"><b>${z?'صرف من مكان تاني':'صرف من المخزن'}</b>${!CFG?'<p>الصرف لسه ما اتفعلش: قاعدة البيانات المشتركة مش متوصلة.</p>':!live?`<p>${dbOff?'مفيش اتصال بقاعدة البيانات. اتأكد من النت وافتح الصفحة تاني.':'بيوصّل بالمخزن…'}</p>`:`${z?`<p>رصيد المخزن صفر. لو القطعة موجودة في مكان تاني، اكتبه هنا.</p><div class="ln"><input class="iplace" type="text" maxlength="30" autocomplete="off" placeholder="مكان الصرف، زي REPAIRED" aria-label="مكان الصرف" value="${E(pick.x)}">${places().map(x=>`<button class="btn chip" data-place="${E(x)}"><bdi>${E(x)}</bdi></button>`).join('')}</div>`:''}<div class="ln"><div class="stp"><button data-st="1" aria-label="زوّد الكمية" ${pick.n>=mx?'disabled':''}>+</button><output aria-label="الكمية">${pick.n}</output><button data-st="-1" aria-label="قلل الكمية" ${pick.n<2?'disabled':''}>−</button></div>${ks.length>1?`<select id="iloc" aria-label="الصرف من">${ks.map(k=>`<option value="${k}" ${k===pick.l?'selected':''}>من ${E(LOC[k](i))} (${i[k]})</option>`).join('')}</select>`:''}<button class="btn p go" data-issue="${E(i.p)}" ${busy?'disabled':''}>${busy?'بيتسجل…':'صرف'}</button></div>`}${m}</div>`};
+ return`<div class="iss"><b>${z?'صرف من مكان تاني':'صرف من المخزن'}</b>${!CFG?'<p>الصرف لسه ما اتفعلش: قاعدة البيانات المشتركة مش متوصلة.</p>':!live?`<p>${dbOff?'مفيش اتصال بقاعدة البيانات. اتأكد من النت وافتح الصفحة تاني.':'بيوصّل بالمخزن…'}</p>`:`${z?`<p>رصيد المخزن صفر. لو القطعة موجودة في مكان تاني، اكتبه هنا.</p><div class="ln"><input class="keep iplace" type="text" maxlength="30" autocomplete="off" placeholder="مكان الصرف، زي REPAIRED" aria-label="مكان الصرف" value="${E(pick.x)}">${places().map(x=>`<button class="btn chip" data-place="${E(x)}"><bdi>${E(x)}</bdi></button>`).join('')}</div>`:''}<div class="ln"><div class="stp"><button data-st="1" aria-label="زوّد الكمية" ${pick.n>=mx?'disabled':''}>+</button><output aria-label="الكمية">${pick.n}</output><button data-st="-1" aria-label="قلل الكمية" ${pick.n<2?'disabled':''}>−</button></div>${ks.length>1?`<select id="iloc" aria-label="الصرف من">${ks.map(k=>`<option value="${k}" ${k===pick.l?'selected':''}>من ${E(LOC[k](i))} (${i[k]})</option>`).join('')}</select>`:''}<button class="btn p go" data-issue="${E(i.p)}" ${busy?'disabled':''}>${busy?'بيتسجل…':'صرف'}</button></div>`}${m}</div>`};
+const altBox=i=>{const a=alts[i.p]||[];if(!live&&!a.length)return'';
+ return`<div class="alt"><b>بارت نمبر تاني</b>${a.length?`<ul>${a.map(x=>`<li><bdi dir="ltr">${E(x.n)}</bdi>${live?`<button class="lnk" data-altdel="${E(x.id)}">${askDel===x.id?'متأكد؟ امسح':'امسح'}</button>`:''}</li>`).join('')}</ul>`:''}${live?`<div class="ln"><input class="keep ialt" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" dir="ltr" placeholder="اكتب الرقم التاني" aria-label="بارت نمبر تاني للصنف" value="${E(pick.a)}"><button class="btn p" data-altadd="${E(i.p)}" ${busy?'disabled':''}>حفظ</button></div>`:''}${amsg&&amsg.p===i.p?`<p role="status">${E(amsg.t)}</p>`:''}</div>`};
 const when=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleString('ar-EG-u-nu-latn',{day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'})};
 const list=(a,o,f)=>a.length?`<ul class="list">${a.slice(0,shown).map(i=>row(i,o,f)).join('')}</ul>${a.length>shown?`<button class="btn more" id="more">اعرض الباقي (${a.length-shown})</button>`:''}`:'<p class="empty">مفيش أصناف هنا.</p>';
 const brands=a=>`<select id="brand" aria-label="الماركة"><option value="">كل الماركات</option>${[...new Set(a.map(i=>i.b))].sort().map(b=>`<option ${b===brand?'selected':''}>${E(b)}</option>`).join('')}</select>`;
+const index=()=>{for(const i of D){const a=(alts[i.p]||[]).map(x=>x.n);i.ids=[...i.ids0,...a.map(norm)];i.h=i.h0+a.map(norm).join('')}};
 const search=s=>{const n=norm(s),w=s.split(/\s+/).map(norm).filter(Boolean);
  const ex=D.filter(i=>i.ids.includes(n));if(ex.length)return ex;
  return D.filter(i=>i.h.includes(n)||w.every(x=>i.h.includes(x))).sort((a,b)=>b.np.startsWith(n)-a.np.startsWith(n))};
@@ -149,7 +154,7 @@ const wa=(a,t)=>'https://wa.me/?text='+encodeURIComponent(`${t}\nتحديث ${fm
 const alertOne=()=>{const n=one().filter(i=>(meta.newOne||[]).includes(i.p)||i.raw.q>1),a=n.length?n:one();return{n,a,href:wa(a,n.length?'تنبيه: أصناف رصيدها بقى 1':'أصناف رصيدها 1')}};
 const last=()=>{const {n,a,href}=alertOne();return a.length?`<div class="alert one"><strong>${a.length}</strong><p><b>${n.length?'صنف رصيدهم بقى 1':'صنف فاضل منهم قطعة واحدة'}</b>اطلبهم قبل ما يخلصوا.</p><button class="btn" data-v="one">اعرضهم</button><a class="btn w" target="_blank" rel="noopener" href="${E(href)}">ابعت على واتساب</a></div>`:''};
 const locName=x=>{if(x.place)return x.place;const i=D.find(d=>d.p===x.part);return i&&LOC[x.loc]?LOC[x.loc](i):''};
-function refresh(){const f=document.activeElement,k=f?.classList?.contains('iplace')?[!!f.closest('dialog'),f.selectionStart]:null;redraw();if(k){const n=document.querySelector((k[0]?'#body':'#main')+' .iplace');n?.focus();n?.setSelectionRange(k[1],k[1])}}
+function refresh(){const f=document.activeElement,c=f?.classList?.contains('keep')?(f.closest('dialog')?'#body ':'#main ')+(f.classList.contains('ialt')?'.ialt':'.iplace'):'',k=c&&f.selectionStart;redraw();if(c){const n=document.querySelector(c);n?.focus();n?.setSelectionRange(k,k)}}
 function redraw(){draw();if($('dlg').open&&opener){const t=$('dlg').scrollTop;$('body').innerHTML=detail(D.find(i=>i.p===opener));$('dlg').scrollTop=t}}
 function pending(){return zero().filter(i=>!orders[key(i.p)]&&(!brand||i.b===brand))}
 function draw(){if(!D.length)return;tabs();const s=$('q').value.trim(),m=$('main');$('clr').hidden=!$('q').value;
@@ -170,6 +175,15 @@ function go(v){view=v;brand='';shown=60;$('q').value='';try{history.replaceState
 async function copy(t,n){try{await navigator.clipboard.writeText(t);toast(`اتنسخ ${n} صنف، الصقهم في إكسل`)}catch{toast('النسخ مش مسموح من هنا، افتح الأبلكيشن في المتصفح وجرّب تاني')}}
 const fail=e=>{if(/permission/i.test(e?.code||e))return'قاعدة البيانات رفضت التسجيل. راجع الـ Rules.';return e?.code==='slow'?'النت بطيء ولسه بيتسجل. استنى وما تكررش الصرف، ولما يتسجل الرصيد هيقل لوحده.':'الصرف ما اتسجلش والرصيد زي ما هو. جرّب تاني.'};
 const split=x=>{const k=String(x.part).indexOf('|');return k<0?x:{...x,part:x.part.slice(0,k),place:x.part.slice(k+1)}};
+const readAlts=docs=>{alts={};for(const d of docs){const x=d.data();if(!d.id.startsWith('alt'))continue;const s=split(x);if(s.place)(alts[s.part]??=[]).push({id:d.id,n:s.place})}index()};
+async function addAlt(p){const i=D.find(d=>d.p===p),n=pick.a.replace(/[|\s]+/g,' ').trim();if(busy||!live||!i)return;const say=t=>{amsg={p,t};refresh()};
+ if(!norm(n))return say('اكتب البارت نمبر الأول.');if(i.ids.includes(norm(n)))return say('الرقم ده متسجل على الصنف ده بالفعل.');
+ const o=D.find(d=>d.ids.includes(norm(n)));busy=true;amsg=null;refresh();
+ try{const id='alt'+db.collection('orders').doc().id;await db.doc('orders/'+id).set({part:p+'|'+n,at:new Date().toISOString()});if(!(alts[p]||[]).some(x=>x.id===id))(alts[p]??=[]).push({id,n});index();pick.a='';
+  amsg={p,t:o?`اتحفظ ${n}. خد بالك: نفس الرقم موجود على صنف تاني (${o.p}).`:`اتحفظ ${n}. تقدر تبحث بيه دلوقتي.`}}
+ catch(e){amsg={p,t:e?.code==='slow'?'النت بطيء ولسه بيتحفظ. استنى شوية.':'الرقم ما اتحفظش. اتأكد من النت وجرّب تاني.'}}busy=false;refresh()}
+async function delAlt(id){if(askDel!==id){askDel=id;refresh();return}askDel='';if(busy)return;const p=Object.keys(alts).find(k=>alts[k].some(x=>x.id===id));if(!p)return;busy=true;
+ try{const n=alts[p].find(x=>x.id===id).n;await db.doc('orders/'+id).delete();alts[p]=alts[p].filter(x=>x.id!==id);index();amsg={p,t:`اتمسح ${n}.`}}catch{amsg={p,t:'ما اتمسحش. جرّب تاني.'}}busy=false;refresh()}
 async function issue(p){const i=D.find(d=>d.p===p);if(busy||!live||noWrite||!i)return;const place=i.q?'':pick.x.replace(/[|\s]+/g,' ').trim();
  if(!i.q&&!place){msg={p,t:'اكتب مكان الصرف الأول.'};refresh();document.querySelector(($('dlg').open?'#body':'#main')+' .iplace')?.focus();return}if(i.q&&!(i[pick.l]>=pick.n))return;
  const x={part:place?p+'|'+place:p,loc:place?'s':pick.l,qty:pick.n,base:meta.id,at:new Date().toISOString()};busy=true;msg=null;refresh();
@@ -182,12 +196,13 @@ let tt;const toast=s=>{const t=$('toast');t.textContent=s;t.hidden=false;clearTi
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.v)go(b.dataset.v);else if(b.id==='bell')go('zero');else if(b.id==='clr'){$('q').value='';draw();$('q').focus()}
  else if(b.dataset.st){pick.n+=+b.dataset.st;refresh()}
+ else if(b.dataset.altadd)addAlt(b.dataset.altadd);else if(b.dataset.altdel)delAlt(b.dataset.altdel)
  else if(b.dataset.place){pick.x=b.dataset.place;msg=null;refresh()}
  else if(b.dataset.issue)issue(b.dataset.issue);else if(b.dataset.undo)undo(b.dataset.undo)
  else if(b.id==='copylog')copy('Part No.\tDescription\tQty issued\tFrom\tDate\tFrom stock\n'+issues.map(x=>[x.part,D.find(i=>i.p===x.part)?.n,x.qty,locName(x),String(x.at).slice(0,10),x.place?'No':'Yes'].join('\t')).join('\n'),issues.length)
- else if(b.dataset.p){msg=null;pick.p='';opener=b.dataset.p;$('body').innerHTML=detail(D.find(i=>i.p===opener));$('dlg').showModal();$('dlg').scrollTop=0}
+ else if(b.dataset.p){msg=amsg=null;askDel='';pick.p='';opener=b.dataset.p;$('body').innerHTML=detail(D.find(i=>i.p===opener));$('dlg').showModal();$('dlg').scrollTop=0}
  else if(b.id==='close')$('dlg').close();else if(b.id==='more'){shown=1e4;draw()}else if(b.id==='hide'){hideDone=!hideDone;draw()}
- else if(b.id==='copy'){const a=pending();copy('Part No.\tDescription\tType / Order No.\tBrand\tMRQ\n'+a.map(i=>[i.p,i.n,i.t,i.b,i.min||''].join('\t')).join('\n'),a.length)}});
+ else if(b.id==='copy'){const a=pending();copy('Part No.\tDescription\tType / Order No.\tBrand\tMRQ\tOther Part No.\n'+a.map(i=>[i.p,i.n,i.t,i.b,i.min||'',(alts[i.p]||[]).map(x=>x.n).join(' / ')].join('\t')).join('\n'),a.length)}});
 let inst=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;$('inst').hidden=false});$('inst').onclick=async()=>{inst?.prompt();await inst?.userChoice;$('inst').hidden=true};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
@@ -196,8 +211,9 @@ document.addEventListener('change',async e=>{const t=e.target;if(t.id==='iloc'){
  else if(t.dataset.o&&db){const k=key(t.dataset.o),on=t.checked,old=orders[k];t.disabled=true;
   try{const r=db.doc('orders/'+k);if(on)await r.set({part:t.dataset.o,at:new Date().toISOString()});else await r.delete();if(on)orders[k]=1;else delete orders[k]}
   catch{if(old)orders[k]=old;toast('العلامة ما اتحفظتش. جرّب تاني.')}draw()}});
-document.addEventListener('input',e=>{if(e.target.classList.contains('iplace'))pick.x=e.target.value});
-$('q').addEventListener('input',()=>{msg=null;shown=60;draw();window.claude?.hot?.snapshot?.(()=>({q:$('q').value,view}))});
+document.addEventListener('input',e=>{if(e.target.classList.contains('iplace'))pick.x=e.target.value;if(e.target.classList.contains('ialt'))pick.a=e.target.value});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList?.contains('ialt')){e.preventDefault();addAlt(pick.p)}});
+$('q').addEventListener('input',()=>{msg=amsg=null;askDel='';shown=60;draw();window.claude?.hot?.snapshot?.(()=>({q:$('q').value,view}))});
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['home','zero','low','all','one','log'].includes(v)&&v!==view)go(v)});
 const start=s=>{if(s?.q)$('q').value=s.q;const v=s?.view||location.hash.slice(1);if(['home','zero','low','all','one','log'].includes(v))view=v;draw()};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
@@ -215,15 +231,15 @@ async function openDb(){const U='https://www.gstatic.com/firebasejs/10.12.2/fire
 let ready;const loadedP=new Promise(r=>ready=r);
 (async()=>{
  try{const r=await fetch('stock.json');if(!r.ok)throw 0;const a=await r.json();meta=a[0];
-  D=a.slice(1).map(i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,q:i.q},np:norm(i.p),ids:[i.p,i.alt,i.mat,...i.t.split('|')].map(norm).filter(Boolean),h:norm([i.p,i.alt,i.mat,i.t,i.n,i.b,...i.sub,i.eq?.p||''].join(' '))}));
-  meta.id??=meta.updated;stamp();draw();ready()}
+  D=a.slice(1).map(i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,q:i.q},np:norm(i.p),ids0:[i.p,i.alt,i.mat,...i.t.split('|')].map(norm).filter(Boolean),h0:norm([i.p,i.alt,i.mat,i.t,i.n,i.b,...i.sub,i.eq?.p||''].join(' '))}));
+  index();meta.id??=meta.updated;stamp();draw();ready()}
  catch{$('main').innerHTML='<p class="empty">الأرصدة ما حمّلتش. اقفل الصفحة وافتحها تاني.</p>';return}
  try{P=Object.fromEntries(await (await fetch('photos.json')).json())}catch{}
  photosReady=true;document.querySelectorAll('[data-ph]').forEach(x=>{x.innerHTML=img(D.find(i=>i.p===x.dataset.ph))});
 })();
 (async()=>{const d=await (CFG?openDb():Promise.resolve(null)).catch(()=>null);await loadedP;const off=()=>{dbOff=true;live=false;stamp();refresh()};if(!d){off();return}
  d.onLink(on=>{dbOff=!on;if(!on)live=false;stamp();refresh()});
- d.collection('orders').onSnapshot(s=>{db=d;orders=Object.fromEntries(s.docs.map(x=>[x.id,1]));if(view==='zero')draw()},()=>{});
+ d.collection('orders').onSnapshot(s=>{db=d;orders=Object.fromEntries(s.docs.map(x=>[x.id,1]));readAlts(s.docs);if(!busy)refresh()},()=>{});
  d.collection('issues').where('base','==',meta.id).onSnapshot(s=>{db=d;if(!s.metadata.fromCache){live=true;dbOff=false;stamp()}
   issues=s.docs.map(x=>split({...x.data(),id:x.id})).filter(x=>Number.isInteger(x.qty)&&x.qty>0).sort((a,b)=>String(b.at).localeCompare(String(a.at)));calc();if(!busy)refresh()},off)})();
 }
