@@ -52,7 +52,7 @@ main{padding-block:18px 60px}
 .alert strong{font-size:52px;line-height:1;color:var(--red)}.alert p{margin:0;flex:1 1 200px}.alert p b{display:block;font-size:19px}
 .alert.log1{background:var(--soft);margin-top:12px}.log1 strong{color:var(--link)}.alert.one{background:light-dark(#fff3dc,#33260c);margin-top:12px}.one strong{color:var(--amb)}
 .btn{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 16px;font-weight:500;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;color:var(--ink)}
-.btn.w{background:#0b7a43;border-color:#0b7a43;color:#fff}.btn.p{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.p{background:var(--blue);border-color:var(--blue);color:#fff}
 h2{font-size:20px;margin:26px 0 4px}.hint{margin:0 0 10px;color:var(--mut);font-size:15px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 select{height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
@@ -153,9 +153,8 @@ const search=s=>{const n=norm(s),w=s.split(/\s+/).map(norm).filter(Boolean);
  return D.filter(i=>i.h.includes(n)||w.every(x=>i.h.includes(x))).sort((a,b)=>b.np.startsWith(n)-a.np.startsWith(n))};
 const I={home:'<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>',all:'<path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/>',zero:'<circle cx="12" cy="12" r="9"/><path d="M6 18 18 6"/>',log:'<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/>',low:'<path d="M4 6l6 6 4-4 6 8M20 10v6h-6"/>'};
 function tabs(){$('tabs').innerHTML=[['home','الرئيسية',''],['all','كل الأصناف',D.length],['zero','ZERO STOCK',zero().length],['low','تحت المطلوب',low().length],['log','سجل الصرف',issues.length]].map(t=>`<button data-v="${t[0]}" aria-pressed="${!$('q').value.trim()&&view===t[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[t[0]]}</svg>${t[1]}<b>${t[2]}</b></button>`).join('');$('bn').textContent=zero().length}
-const wa=(a,t)=>'https://wa.me/?text='+encodeURIComponent(`${t}\nتحديث ${fmt(meta.updated)}\n\n`+a.map(i=>`${i.p} - ${i.n}`).join('\n'));
-const alertOne=()=>{const n=one().filter(i=>(meta.newOne||[]).includes(i.p)||i.raw.q>1),a=n.length?n:one();return{n,a,href:wa(a,n.length?'تنبيه: أصناف رصيدها بقى 1':'أصناف رصيدها 1')}};
-const last=()=>{const {n,a,href}=alertOne();return a.length?`<div class="alert one"><strong>${a.length}</strong><p><b>${n.length?'صنف رصيدهم بقى 1':'صنف فاضل منهم قطعة واحدة'}</b>اطلبهم قبل ما يخلصوا.</p><button class="btn" data-v="one">اعرضهم</button><a class="btn w" target="_blank" rel="noopener" href="${E(href)}">ابعت على واتساب</a></div>`:''};
+const alertOne=()=>{const n=one().filter(i=>(meta.newOne||[]).includes(i.p)||i.raw.q>1),a=n.length?n:one();return{n,a}};
+const last=()=>{const {n,a}=alertOne();return a.length?`<div class="alert one"><strong>${a.length}</strong><p><b>${n.length?'صنف رصيدهم بقى 1':'صنف فاضل منهم قطعة واحدة'}</b>اطلبهم قبل ما يخلصوا.</p><button class="btn" data-v="one">اعرضهم</button></div>`:''};
 const locName=x=>{if(x.place)return x.place;const i=D.find(d=>d.p===x.part);return i&&LOC[x.loc]?LOC[x.loc](i):''};
 function refresh(){const f=document.activeElement,c=f?.classList?.contains('keep')?(f.closest('dialog')?'#body ':'#main ')+`[data-f="${f.dataset.f}"]`:'',k=c&&f.selectionStart;redraw();if(c){const n=document.querySelector(c);n?.focus();n?.setSelectionRange(k,k)}}
 function redraw(){draw();if($('dlg').open&&opener){const t=$('dlg').scrollTop;$('body').innerHTML=detail(D.find(i=>i.p===opener));$('dlg').scrollTop=t}}
@@ -173,7 +172,7 @@ function draw(){if(!D.length)return;tabs();const s=$('q').value.trim(),m=$('main
   m.innerHTML=`<h2>سجل الصرف</h2><p class="hint">السجل ثابت حتى لو الشيت اتغير، وكل عملية بتتمسح لوحدها بعد سنة من تاريخها.</p>${issues.length?`<div class="bar"><input data-f="lq" class="keep lq" type="search" autocomplete="off" placeholder="ابحث في السجل بالبارت نمبر" aria-label="ابحث في سجل الصرف" value="${E(lq)}"><button class="btn p" id="copylog">انسخ (${L.length})</button></div>${lq.trim()?`<p class="hint" role="status">${L.length} عملية، إجمالي ${L.reduce((t,x)=>t+x.qty,0)} قطعة</p>`:''}${L.length?`<ul class="log">${L.slice(0,shown).map(cell).join('')}</ul>${L.length>shown?`<button class="btn more" id="more">اعرض الباقي (${L.length-shown})</button>`:''}`:'<p class="empty">مفيش صرف بالرقم ده.</p>'}`:'<p class="empty">لسه مفيش صرف.</p>'}`}
  else if(view==='all')m.innerHTML=`<h2>كل الأصناف</h2><div class="bar">${brands(D)}</div>${list(D.filter(i=>!brand||i.b===brand))}`;
  else{const nz=D.filter(i=>i.q===0&&((meta.newZero||[]).includes(i.p)||i.raw.q>0)),pr=zero().filter(i=>i.min>0&&!nz.includes(i)),eq=zero().filter(i=>i.eq&&i.eq.q>0);
-  m.innerHTML=`<div class="alert"><strong>${zero().length}</strong><p><b>صنف رصيدهم صفر</b>من ${D.length} صنف. ${low().length} كمان رصيدهم أقل من المطلوب.</p><button class="btn p" data-v="zero">افتح قايمة الطلب</button></div>${last()}${issues.some(cur)?`<div class="alert log1"><strong>${issues.filter(cur).reduce((t,x)=>t+x.qty,0)}</strong><p><b>قطعة اتصرفت من آخر شيت</b>كلها متسجلة في سجل الصرف.</p><button class="btn" data-v="log">سجل الصرف</button></div>`:''}
+  m.innerHTML=`${last()}${issues.some(cur)?`<div class="alert log1"><strong>${issues.filter(cur).reduce((t,x)=>t+x.qty,0)}</strong><p><b>قطعة اتصرفت من آخر شيت</b>كلها متسجلة في سجل الصرف.</p><button class="btn" data-v="log">سجل الصرف</button></div>`:''}
   ${nz.length?`<h2>خلصوا جديد</h2>${list(nz)}`:''}<h2>قرّبوا يخلصوا أو خلصوا وليهم MRQ</h2><p class="hint">دول الأولى بالطلب.</p>${list([...pr,...low()])}
   ${eq.length?`<h2>خلصانين بس ليهم بديل في المخزن</h2><p class="hint">راجع البديل قبل ما تطلب.</p>${list(eq)}`:''}`}
 }
