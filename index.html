@@ -11,6 +11,7 @@
      NEED TO ORDER = balance 0, ran out in the app (issues) or between two sheets (meta.zeroFrom), and no order recorded since it ran out.
      Update: rewrite stock.json only. First record = {id,updated,zeroFrom:{part no: "YYYY-MM-DD" date of the PREVIOUS sheet, for each item that was above 0 there and is 0 now; keep older entries while the item is still 0},newOne:[part nos that dropped to 1 since the last sheet]}; then one record per item.
      sig = the item's SIG number, from the user's "SIG - DS" list: carry it over for every item on an update.
+     sb = alternatives of an item, [{p: part no., w: the difference in Arabic, c: 1 if it must be checked first}]: carry over too. Safety parts get none on purpose.
      photos.json is keyed by part no. -->
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0c1224,#eef1fb);--mut:light-dark(#535c74,#a3adc8);--soft:light-dark(#eef2ff,#151b30);--line:light-dark(#d5dcf2,#2a3354);--blue:#1240e0;--link:light-dark(#1240e0,#92aaff);--red:light-dark(#c8102e,#ff6b7e);--redbg:light-dark(#ffe9ec,#3a121b);--amb:light-dark(#8a5200,#ffc46b);--ok:light-dark(#0a6b3d,#62d79c)}
@@ -90,6 +91,7 @@ dt,dd{margin:0;padding:8px 0;border-bottom:1px solid var(--line)}dt{color:var(--
 .go{flex:1 1 120px;min-height:50px!important;font-size:19px;font-weight:700!important}.iss p{margin:10px 0 0}.lnk{border:0;background:none;color:var(--link);text-decoration:underline;min-height:44px;padding:0 8px;font-weight:700}
 .lq{flex:1 1 220px;height:50px;font-size:18px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px}
 .odr{margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:12px 16px}.odr>b{font-size:18px}.odr .ln{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 10px}.odr input{height:50px;font-size:18px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px}.odr.ask{border:2px solid var(--ok);}.odr .two{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.odr .two .btn{flex:1 1 130px;width:auto;min-height:46px;font-size:15px;font-weight:500}.ok{color:var(--ok)!important}.odr .btn{width:100%;min-height:54px;font-size:19px;font-weight:700}.odr p{margin:6px 0 0;font-size:14px;color:var(--mut)}
+.alts{border:2px solid var(--ok);border-radius:14px;padding:12px 16px 4px;margin-top:12px}.alts>b{font-size:18px}.alts ul{list-style:none;margin:4px 0 0;padding:0}.alts li+li{border-top:1px solid var(--line)}.alts .row{width:100%}.row .why{color:var(--ink)}.noalt{margin:12px 0 0;color:var(--mut)}
 .alt{border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-top:12px}.alt p{margin:10px 0 0}.alt ul{list-style:none;margin:4px 0 0;padding:0}.alt li{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;font-size:18px;border-bottom:1px solid var(--line)}.alt .ln{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.alt .btn{min-height:50px}.ialt{text-align:start}
 .fl{flex:1 1 150px;font-size:14px;color:var(--mut)}.fl.sh{flex:0 1 84px}.fl select,.fl input{display:block;width:100%;color:var(--ink);margin-top:2px}
 .iplace,.ialt,.iss .keep:not(.short),.short{height:50px}.iplace,.ialt,.iss .keep:not(.short){flex:1 1 190px;height:50px;font-size:18px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px}.short{font-size:18px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px}.chip{min-height:50px}
@@ -126,8 +128,11 @@ const one=()=>D.filter(i=>i.q===1);
 const cls=i=>i.q===0?'z':i.q<i.min?'l':'';
 const gq=i=>'https://www.google.com/search?udm=2&q='+encodeURIComponent(i.b+' '+(i.t.split('|')[0].trim()||i.n));
 const row=(i,o,f)=>`<li><button class="row" data-p="${E(i.p)}"><span class="th" data-ph="${E(i.p)}">${img(i)}</span><span><b><bdi dir="ltr">${E(i.p)}</bdi></b>${two(i)?`<b class="sg"><bdi dir="ltr">${E(i.sig)}</bdi></b>`:''}<span class="nm"><bdi dir="ltr">${E(i.n)}</bdi></span>${pend[i.p]?'<span class="tag l">مستني تأكيد Submit</span>':''}${ordered(i)?`<span class="tag ok">اتطلب يوم <bdi dir="ltr">${stampOf(ordered(i).at)[0]}</bdi></span>`:''}${
- i.q===0?(i.eq&&i.eq.q>0?`<span class="tag">فيه بديل رصيده ${i.eq.q}</span>`:i.min>0?`<span class="tag z">المطلوب ${i.min}</span>`:i.first?'<span>مش موجود في شيت المخزن</span>':place(i)?`<span>مكانه <bdi dir="ltr">${E(place(i))}</bdi></span>`:''):i.q<i.min?`<span class="tag l">المطلوب ${i.min}</span>`:place(i)?`<span>مكانه <bdi dir="ltr">${E(place(i))}</bdi></span>`:''}</span><span class="qty ${cls(i)}">${i.q}</span></button>${
+ i.q===0?(subs(i).length?`<span class="tag ok">${subs(i).length>1?`فيه ${subs(i).length} بدائل في المخزن`:`فيه بديل رصيده ${subs(i)[0].i.q}`}</span>`:i.min>0?`<span class="tag z">المطلوب ${i.min}</span>`:i.first?'<span>مش موجود في شيت المخزن</span>':place(i)?`<span>مكانه <bdi dir="ltr">${E(place(i))}</bdi></span>`:''):i.q<i.min?`<span class="tag l">المطلوب ${i.min}</span>`:place(i)?`<span>مكانه <bdi dir="ltr">${E(place(i))}</bdi></span>`:''}</span><span class="qty ${cls(i)}">${i.q}</span></button>${
  o?`<button class="btn p" data-p="${E(i.p)}" aria-label="اطلب ${E(i.p)}">اطلب</button>`:''}${f?`<button class="btn p" data-p="${E(i.p)}" aria-label="صرف ${E(i.p)}">صرف</button>`:''}</li>`;
+// alternatives for an item that ran out (sb in stock.json: p = part no., w = the difference, c = must be checked first); only those in stock now
+const subs=i=>i.q?[]:(i.sb||[]).map(x=>({...x,i:D.find(d=>d.p===x.p)})).filter(x=>x.i&&x.i.q>0);
+const subBox=i=>{if(i.q)return'';const a=subs(i);return a.length?`<div class="alts"><b>بدائل موجودة في المخزن (${a.length})</b><ul>${a.map(x=>`<li><button class="row" data-p="${E(x.p)}"><span class="th" data-ph="${E(x.p)}">${img(x.i)}</span><span><b><bdi dir="ltr">${E(x.p)}</bdi></b><span class="nm"><bdi dir="ltr">${E(x.i.n)}</bdi></span><span class="why">${E(x.w)}</span><span class="tag ${x.c?'l':'ok'}">${x.c?'راجعه قبل التركيب':'ينفع بداله'}</span>${place(x.i)?`<span>مكانه <bdi dir="ltr">${E(place(x.i))}</bdi></span>`:''}</span><span class="qty">${x.i.q}</span></button></li>`).join('')}</ul></div>`:'<p class="noalt">مفيش بديل متسجل ليه رصيد.</p>'};
 // the SIG number is a part number too: an item may have two
 const sig2=p=>{const i=D.find(d=>d.p===p);return two(i)?' / '+E(i.sig):''};
 const two=i=>i&&i.sig&&i.sig!==i.p;
@@ -135,11 +140,11 @@ const setPick=i=>{if(pick.p!==i.p)pick={p:i.p,n:1,l:'',x:'',a:'',mc:'',ln:'',oq:
 const detail=i=>setPick(i)+`<article class="item"><figure class="pic"><div data-ph="${E(i.p)}">${img(i)}</div><figcaption>${i.ph===2?'صورة من نفس السلسلة، ممكن تختلف عن القطعة بالظبط. ':i.ph?'الصورة للاسترشاد، راجع الكود قبل الطلب. ':''}<a href="${gq(i)}" target="_blank" rel="noopener">صور أكتر على جوجل</a></figcaption></figure><div>
 <h2><bdi dir="ltr">${E(i.n)}</bdi></h2><p class="pn">بارت نمبر <b><bdi dir="ltr">${E(i.p)}</bdi></b>${two(i)?`<br>بارت نمبر تاني (SIG) <b class="sig"><bdi dir="ltr">${E(i.sig)}</bdi></b>`:''}</p>
 <div class="tot ${i.q?'':'no'}"><strong class="${cls(i)}">${i.q}</strong><p>TOTAL STOCK<small>${i.q===0?'خلصان، محتاج يتطلب':i.q<i.min?`أقل من المطلوب (${i.min})`:'متوفر'}</small></p></div>
+${subBox(i)}
 ${orderBox(i)}
 ${issueBox(i)}
 ${altBox(i)}
-${i.eq?`<div class="sub"><b>بديل مكتوب في الشيت:</b> <bdi dir="ltr">${E(i.eq.p)}</bdi>، رصيده ${i.eq.q}، مكانه ${E(i.eq.bin)}<br><bdi dir="ltr">${E(i.eq.n)}</bdi></div>`:''}
-<dl>${[['مكان التخزين',loc(i).length>1?loc(i).map(x=>`${x[0]} (${x[1]})`).join(' + '):place(i)],['الكود / Order No.',i.t],['رقم المورد',i.alt&&i.alt!==i.p?i.alt:''],['الماركة',i.b],['المطلوب MRQ',i.min||''],['رقم بديل',i.sub.join('، ')],['رقم المخزن',i.mat&&i.mat!==i.p?i.mat:''],['المكن',i.m],['ملاحظة',i.eq?i.note.split('; ').filter(x=>!x.startsWith('Substitute')).join('; '):i.note]].filter(x=>x[1]!=='').map(x=>`<dt>${x[0]}</dt><dd><bdi dir="auto">${E(x[1])}</bdi></dd>`).join('')}</dl></div></article>`;
+<dl>${[['مكان التخزين',loc(i).length>1?loc(i).map(x=>`${x[0]} (${x[1]})`).join(' + '):place(i)],['الكود / Order No.',i.t],['رقم المورد',i.alt&&i.alt!==i.p?i.alt:''],['الماركة',i.b],['المطلوب MRQ',i.min||''],['رقم بديل',i.sub.join('، ')],['رقم المخزن',i.mat&&i.mat!==i.p?i.mat:''],['المكن',i.m],['ملاحظة',i.note.split('; ').filter(x=>!x.startsWith('Substitute')).join('; ')]].filter(x=>x[1]!=='').map(x=>`<dt>${x[0]}</dt><dd><bdi dir="auto">${E(x[1])}</bdi></dd>`).join('')}</dl></div></article>`;
 // places offered as one-tap choices: REPAIRED first, then places already used
 const places=()=>[...new Set(['REPAIRED',...issues.map(x=>x.place).filter(Boolean)])].slice(0,4);
 const whoFor=i=>{
@@ -179,7 +184,7 @@ const altBox=i=>{const a=alts[i.p]||[];if(!live&&!a.length)return'';
 const stampOf=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return isNaN(d)?['','']:[`${z(d.getDate())}/${z(d.getMonth()+1)}/${d.getFullYear()}`,`${z(d.getHours())}:${z(d.getMinutes())}`]};
 const when=t=>stampOf(t).join('  ');
 const list=(a,o,f)=>a.length?`<ul class="list">${a.slice(0,shown).map(i=>row(i,o,f)).join('')}</ul>${a.length>shown?`<button class="btn more" id="more">اعرض الباقي (${a.length-shown})</button>`:''}`:'<p class="empty">مفيش أصناف هنا.</p>';
-const brands=a=>`<select id="brand" aria-label="الماركة"><option value="">كل الماركات</option>${[...new Set(a.map(i=>i.b))].sort().map(b=>`<option ${b===brand?'selected':''}>${E(b)}</option>`).join('')}</select>`;
+const brands=a=>`<select id="brand" aria-label="الماركة"><option value="">كل الماركات</option>${[...new Set(a.map(i=>i.b))].filter(Boolean).sort().map(b=>`<option ${b===brand?'selected':''}>${E(b)}</option>`).join('')}</select>`;
 const index=()=>{for(const i of D){const a=(alts[i.p]||[]).map(x=>x.n);i.ids=[...i.ids0,...a.map(norm)];i.h=i.h0+a.map(norm).join('')}};
 const search=s=>{const n=norm(s),w=s.split(/\s+/).map(norm).filter(Boolean);
  const ex=D.filter(i=>i.ids.includes(n));if(ex.length)return ex;
@@ -207,7 +212,7 @@ function draw(){if(!D.length)return;tabs();const s=$('q').value.trim(),m=$('main
  else if(view==='log'){const L=logList(),cell=x=>`<li><strong>${x.qty}</strong><div><b><bdi dir="ltr">${E(x.part)}${sig2(x.part)}</bdi></b><span><bdi dir="ltr">${E(D.find(i=>i.p===x.part)?.n)}</bdi></span>${info[x.id]?`<span class="inf">ماكينة <bdi>${E(info[x.id].mc)}</bdi>، خط <bdi>${E(info[x.id].ln)}</bdi></span><span class="inf">صرفها <bdi>${E(info[x.id].by)}</bdi></span>`:''}<span>من <bdi>${E(locName(x))}</bdi></span><span><bdi dir="ltr">${E(when(x.at))}</bdi></span>${x.place?'<span class="tag l">من بره رصيد المخزن</span>':''}${cur(x)?'':'<span>من قبل آخر شيت</span>'}</div>${noWrite?'':`<button class="btn" data-undo="${E(x.id)}">${!cur(x)?(askDel===x.id?'متأكد؟ امسح':'امسح من السجل'):x.place?'تراجع':'تراجع ورجّعه للاستوك'}</button>`}</li>`;
   m.innerHTML=`<h2>سجل الصرف</h2><p class="hint">السجل ثابت حتى لو الشيت اتغير، وكل عملية بتتمسح لوحدها بعد سنة من تاريخها.</p>${issues.length?`<div class="bar"><input data-f="lq" class="keep lq" type="search" autocomplete="off" placeholder="ابحث في السجل بالبارت نمبر" aria-label="ابحث في سجل الصرف" value="${E(lq)}"><button class="btn p" id="copylog">انسخ (${L.length})</button></div>${lq.trim()?`<p class="hint" role="status">${L.length} عملية، إجمالي ${L.reduce((t,x)=>t+x.qty,0)} قطعة</p>`:''}${L.length?`<ul class="log">${L.slice(0,shown).map(cell).join('')}</ul>${L.length>shown?`<button class="btn more" id="more">اعرض الباقي (${L.length-shown})</button>`:''}`:'<p class="empty">مفيش صرف بالرقم ده.</p>'}`:'<p class="empty">لسه مفيش صرف.</p>'}`}
  else if(view==='all')m.innerHTML=`<h2>كل الأصناف</h2><div class="bar">${brands(D)}</div>${list(D.filter(i=>!brand||i.b===brand))}`;
- else{const nz=need(),pr=zero().filter(i=>i.min>0&&!nz.includes(i)&&!ordered(i)),eq=zero().filter(i=>i.eq&&i.eq.q>0);
+ else{const nz=need(),pr=zero().filter(i=>i.min>0&&!nz.includes(i)&&!ordered(i)),eq=zero().filter(i=>subs(i).length&&!nz.includes(i)&&!pr.includes(i));
   m.innerHTML=`${askBar()}${last()}${issues.some(cur)?`<div class="alert log1"><strong>${issues.filter(cur).reduce((t,x)=>t+x.qty,0)}</strong><p><b>قطعة اتصرفت من آخر شيت</b>كلها متسجلة في سجل الصرف.</p><button class="btn" data-v="log">سجل الصرف</button></div>`:''}
   ${nz.length?`<h2>خلصوا ومحتاجين طلب</h2>${list(nz,1)}`:''}<h2>قرّبوا يخلصوا أو خلصوا وليهم MRQ</h2><p class="hint">دول الأولى بالطلب.</p>${list([...pr,...low()])}
   ${eq.length?`<h2>خلصانين بس ليهم بديل في المخزن</h2><p class="hint">راجع البديل قبل ما تطلب.</p>${list(eq)}`:''}`}
@@ -252,7 +257,7 @@ document.addEventListener('click',async e=>{const o=e.target.closest('a[data-ord
  else if(b.dataset.issue)issue(b.dataset.issue);else if(b.dataset.undo)undo(b.dataset.undo)
  else if(b.id==='copyord')copy('Part No.\tDescription\tQty\tOrdered by\tDate\tTime\n'+ords.map(x=>[x.part,D.find(i=>i.p===x.part)?.n,x.qty,x.by,...stampOf(x.at)].join('\t')).join('\n'),ords.length)
  else if(b.id==='copylog')copy('Part No.\tDescription\tQty issued\tFrom\tFrom stock\tMachine\tLine\tIssued by\tDate\tTime\tSince last sheet\n'+logList().map(x=>[x.part,D.find(i=>i.p===x.part)?.n,x.qty,locName(x),x.place?'No':'Yes',info[x.id]?.mc,info[x.id]?.ln,info[x.id]?.by,...stampOf(x.at),cur(x)?'Yes':'No'].join('\t')).join('\n'),logList().length)
- else if(b.dataset.p){msg=amsg=omsg=null;askDel='';pick.p='';opener=b.dataset.p;$('body').innerHTML=detail(D.find(i=>i.p===opener));$('dlg').showModal();$('dlg').scrollTop=0}
+ else if(b.dataset.p){msg=amsg=omsg=null;askDel='';pick.p='';opener=b.dataset.p;$('body').innerHTML=detail(D.find(i=>i.p===opener));if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0}
  else if(b.id==='close')$('dlg').close();else if(b.id==='more'){shown=1e4;draw()}
  else if(b.id==='copy'){const a=need();copy('Part No.\tDescription\tType / Order No.\tBrand\tMRQ\tSIG No.\tOther Part No.\n'+a.map(i=>[i.p,i.n,i.t,i.b,i.min||'',i.sig||'',(alts[i.p]||[]).map(x=>x.n).join(' / ')].join('\t')).join('\n'),a.length)}});
 let inst=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;$('inst').hidden=false});$('inst').onclick=async()=>{inst?.prompt();await inst?.userChoice;$('inst').hidden=true};
@@ -283,7 +288,7 @@ try{who=localStorage.getItem('spares-who')||''}catch{}
 let ready;const loadedP=new Promise(r=>ready=r);
 (async()=>{
  try{const r=await fetch('stock.json');if(!r.ok)throw 0;const a=await r.json();meta=a[0];
-  D=a.slice(1).map(i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,q:i.q},np:norm(i.p),ids0:[i.p,i.sig||'',i.alt,i.mat,...i.t.split('|')].map(norm).filter(Boolean),h0:norm([i.p,i.sig||'',i.alt,i.mat,i.t,i.n,i.b,...i.sub,i.eq?.p||''].join(' '))}));
+  D=a.slice(1).map(i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,q:i.q},np:norm(i.p),ids0:[i.p,i.sig||'',i.alt,i.mat,...i.t.split('|')].map(norm).filter(Boolean),h0:norm([i.p,i.sig||'',i.alt,i.mat,i.t,i.n,i.b,...i.sub].join(' '))}));
   index();meta.id??=meta.updated;stamp();draw();ready()}
  catch{$('main').innerHTML='<p class="empty">الأرصدة ما حمّلتش. اقفل الصفحة وافتحها تاني.</p>';return}
  try{P=Object.fromEntries(await (await fetch('photos.json')).json())}catch{}
