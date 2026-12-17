@@ -45,6 +45,37 @@
           ".validate": false
         }
       }
+    },
+    "items": {
+      ".read": true,
+      "$id": {
+        ".write": "!data.exists() || !newData.exists()",
+        ".validate": "newData.hasChildren(['p', 'n', 'q', 'at'])",
+        "p": {
+          ".validate": "newData.isString() && newData.val().length < 41 && newData.val().length > 0"
+        },
+        "n": {
+          ".validate": "newData.isString() && newData.val().length < 121 && newData.val().length > 0"
+        },
+        "bin": {
+          ".validate": "newData.isString() && newData.val().length < 31"
+        },
+        "by": {
+          ".validate": "newData.isString() && newData.val().length < 31"
+        },
+        "at": {
+          ".validate": "newData.isString() && newData.val().length < 40"
+        },
+        "q": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000 && newData.val() % 1 === 0"
+        },
+        "img": {
+          ".validate": "newData.isString() && newData.val().length < 70000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

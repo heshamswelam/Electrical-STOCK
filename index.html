@@ -12,6 +12,7 @@
      Update: rewrite stock.json only. First record = {id,updated,zeroFrom:{part no: "YYYY-MM-DD" date of the PREVIOUS sheet, for each item that was above 0 there and is 0 now; keep older entries while the item is still 0},newOne:[part nos that dropped to 1 since the last sheet]}; then one record per item.
      sig = the item's SIG number, from the user's "SIG - DS" list: carry it over for every item on an update.
      sb = alternatives of an item, [{p: part no., w: the difference in Arabic, c: 1 if it must be checked first}]: carry over too. Safety parts get none on purpose.
+     Items typed in by users live in db path "items" as {p,n,q,bin,by,at,img}; they survive a new sheet, and a sheet item with the same part no. replaces them.
      photos.json is keyed by part no. -->
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0c1224,#eef1fb);--mut:light-dark(#535c74,#a3adc8);--soft:light-dark(#eef2ff,#151b30);--line:light-dark(#d5dcf2,#2a3354);--blue:#1240e0;--link:light-dark(#1240e0,#92aaff);--red:light-dark(#c8102e,#ff6b7e);--redbg:light-dark(#ffe9ec,#3a121b);--amb:light-dark(#8a5200,#ffc46b);--ok:light-dark(#0a6b3d,#62d79c)}
@@ -98,11 +99,17 @@ dt,dd{margin:0;padding:8px 0;border-bottom:1px solid var(--line)}dt{color:var(--
 .log{list-style:none;margin:0;padding:0}.log li{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:10px 0}.log strong{font-size:24px;min-width:30px;text-align:center;color:var(--red)}.log div{flex:1}.log .btn{flex:none;max-width:118px;min-height:52px;font-size:14px;line-height:1.3;padding:6px 10px;border-color:var(--link);color:var(--link)}.log .inf{color:var(--ink)!important;font-weight:500}.log span{display:block;font-size:14px;color:var(--mut)}
 .sub{border:2px solid var(--link);border-radius:12px;padding:10px 14px;margin-top:12px}
 dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);width:min(860px,calc(100vw - 20px));max-height:92dvh;padding:14px 16px 24px;overflow:auto}
+#add{width:min(460px,calc(100vw - 20px));padding:18px 18px 22px}#add h2{margin:0}#add label{display:block;margin-top:12px;color:var(--mut);font-size:15px}#add input:not([type=file]){display:block;width:100%;height:50px;margin-top:2px;font-size:18px;color:var(--ink);border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px}#add .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}#add .two .btn{margin-top:16px;min-height:52px;font-size:18px}.ph{position:relative;cursor:pointer}.ph span{display:grid;place-items:center;min-height:92px;border:2px dashed var(--line);border-radius:12px;color:var(--link);font-weight:700;text-align:center;padding:8px}.ph img{max-width:100%;max-height:180px;border-radius:8px}.ph input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.ph:focus-within span{outline:3px solid #ffb000}#adde{color:var(--red);font-weight:700;margin:12px 0 0}.del{margin-top:14px}
 dialog::backdrop{background:#050a1ecc}.x{display:flex;justify-content:flex-end;position:sticky;top:-14px;background:var(--bg);margin-bottom:6px;padding-top:6px}
 #toast{position:fixed;bottom:20px;inset-inline:16px;margin:auto;width:fit-content;max-width:92vw;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;z-index:9}
 @media(max-width:640px){nav button{grid-template-columns:22px auto auto;align-items:center;justify-content:center;align-content:center;gap:5px;min-height:50px;font-size:13px;line-height:1.15;padding:4px 2px;border-bottom-width:3px;text-align:start}nav svg{width:22px;height:22px}nav .in{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 4px;padding-inline:6px}.item{grid-template-columns:minmax(0,1fr);gap:14px}.pic div{aspect-ratio:auto;height:150px}.pic figcaption{font-size:13px;display:flex;flex-wrap:wrap;column-gap:8px;align-items:center;margin-top:2px}.tot strong{font-size:64px}}
 </style>
 <dialog id="dlg" aria-label="بيانات الصنف"><div class="x"><button class="btn" id="close">إغلاق</button></div><div id="body"></div></dialog>
+<dialog id="add" aria-label="إضافة عنصر"><form id="addf" novalidate><h2>إضافة عنصر</h2><p class="hint">العنصر هينزل في الاستوك ويظهر لكل اللي معاه التطبيق.</p>
+<label>اسم العنصر<input name="n" maxlength="120" autocomplete="off" required></label><label>البارت نمبر<input name="p" maxlength="40" autocomplete="off" autocapitalize="characters" dir="ltr" required></label>
+<div class="two"><label>الرصيد<input name="q" inputmode="numeric" maxlength="6" autocomplete="off" required></label><label>مكان التخزين<input name="bin" maxlength="30" autocomplete="off" placeholder="زي A20"></label></div>
+<label class="ph"><span id="addp">دوس عشان تصوّر القطعة أو تختار صورة</span><input name="img" type="file" accept="image/*"></label>
+<p id="adde" role="alert" hidden></p><div class="two"><button class="btn p" id="adds">ضيف</button><button class="btn" type="button" id="addx">إلغاء</button></div></form></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="config.js"></script>
 <script>
@@ -115,13 +122,15 @@ let D=[],meta={},P={},photosReady=false,view='home',brand='',shown=60,db=null,op
 let lq='',who='',info={},alts={},amsg=null,askDel='',issues=[],live=false,dbOff=false,noWrite=false,busy=false,pick={p:'',n:1,l:'',x:'',a:'',mc:'',ln:'',oq:'',oby:''},ords=[],omsg=null,msg=null;
 const LOC={s:i=>i.bin||'المخزن',rfi:()=>'RFI',s2:()=>'Sub. 2'};
 // only issues made since the sheet now in use lower the balance; older ones are history
-const cur=x=>x.base===meta.id;
+// (an item added by a user has no sheet: every issue since it was added counts)
+let added={},itemsOff=true;
+const cur=x=>added[x.part]?x.at>=added[x.part]:x.base===meta.id;
 function calc(){for(const i of D)Object.assign(i,i.raw);
  for(const x of issues){if(x.place||!cur(x))continue;const i=D.find(d=>d.p===x.part);if(i&&LOC[x.loc])i[x.loc]=Math.max(0,i[x.loc]-x.qty)}
  for(const i of D)i.q=i.raw.q-['s','rfi','s2'].reduce((t,k)=>t+i.raw[k]-i[k],0)}
 const zero=()=>D.filter(i=>i.q===0),low=()=>D.filter(i=>i.q>0&&i.q<i.min);
 const fmt=d=>d.split('-').reverse().join('/');
-const img=i=>P[i.p]?`<img alt="" src="data:image/jpeg;base64,${P[i.p]}">`:photosReady||!i.ph?'من غير صورة':'';
+const img=i=>P[i.p]||i.img?`<img alt="" src="data:image/jpeg;base64,${P[i.p]||i.img}">`:photosReady||!i.ph?'من غير صورة':'';
 const loc=i=>[i.s>0?[i.bin,i.s]:0,i.rfi>0?['RFI',i.rfi]:0,i.s2>0?['Sub. 2',i.s2]:0].filter(Boolean);
 const place=i=>{const l=loc(i);return l.length?l.map(x=>x[0]).join(' + '):i.bin};
 const one=()=>D.filter(i=>i.q===1);
@@ -144,7 +153,7 @@ ${subBox(i)}
 ${orderBox(i)}
 ${issueBox(i)}
 ${altBox(i)}
-<dl>${[['مكان التخزين',loc(i).length>1?loc(i).map(x=>`${x[0]} (${x[1]})`).join(' + '):place(i)],['الكود / Order No.',i.t],['رقم المورد',i.alt&&i.alt!==i.p?i.alt:''],['الماركة',i.b],['المطلوب MRQ',i.min||''],['رقم بديل',i.sub.join('، ')],['رقم المخزن',i.mat&&i.mat!==i.p?i.mat:''],['المكن',i.m],['ملاحظة',i.note.split('; ').filter(x=>!x.startsWith('Substitute')).join('; ')]].filter(x=>x[1]!=='').map(x=>`<dt>${x[0]}</dt><dd><bdi dir="auto">${E(x[1])}</bdi></dd>`).join('')}</dl></div></article>`;
+<dl>${[['مكان التخزين',loc(i).length>1?loc(i).map(x=>`${x[0]} (${x[1]})`).join(' + '):place(i)],['الكود / Order No.',i.t],['رقم المورد',i.alt&&i.alt!==i.p?i.alt:''],['الماركة',i.b],['المطلوب MRQ',i.min||''],['رقم بديل',i.sub.join('، ')],['رقم المخزن',i.mat&&i.mat!==i.p?i.mat:''],['المكن',i.m],['ملاحظة',i.note.split('; ').filter(x=>!x.startsWith('Substitute')).join('; ')]].filter(x=>x[1]!=='').map(x=>`<dt>${x[0]}</dt><dd><bdi dir="auto">${E(x[1])}</bdi></dd>`).join('')}</dl>${i.u&&live?`<button class="btn del" data-itemdel="${E(i.u)}">${askDel===i.u?'متأكد؟ امسح العنصر':'امسح العنصر من التطبيق'}</button>`:''}</div></article>`;
 // places offered as one-tap choices: REPAIRED first, then places already used
 const places=()=>[...new Set(['REPAIRED',...issues.map(x=>x.place).filter(Boolean)])].slice(0,4);
 const whoFor=i=>{
@@ -202,7 +211,7 @@ const waiting=()=>Object.keys(pend).filter(p=>D.some(i=>i.p===p));
 const askBar=()=>waiting().map(p=>`<div class="alert log1"><p><b>عملت Submit للصنف <bdi dir="ltr">${E(p)}</bdi>؟</b>أكّد عشان يتنقل لقايمة ORDERED.</p><button class="btn p" data-p="${E(p)}">أكّد</button></div>`).join('');
 function draw(){if(!D.length)return;tabs();const s=$('q').value.trim(),m=$('main');$('clr').hidden=!$('q').value;
  if(norm(s)){const r=search(s);
-  m.innerHTML=r.length===1?detail(r[0]):r.length?`<h2>${r.length} نتيجة</h2><p class="hint">دوس على الصنف عشان تشوف كل بياناته.</p>${list(r,0,1)}`:`<div class="empty"><h2>البارت نمبر ده مش موجود في الشيت</h2><p class="hint">راجع الرقم، أو جرّب جزء منه أو كود الماركة زي <bdi>KL3062</bdi>.</p></div>`;return}
+  m.innerHTML=r.length===1?detail(r[0]):r.length?`<h2>${r.length} نتيجة</h2><p class="hint">دوس على الصنف عشان تشوف كل بياناته.</p>${list(r,0,1)}`:`<div class="empty"><h2>البارت نمبر ده مش موجود في الشيت</h2><p class="hint">راجع الرقم، أو جرّب جزء منه أو كود الماركة زي <bdi>KL3062</bdi>.</p><button class="btn p" id="addo">+ إضافة عنصر</button></div>`;return}
  if(view==='need'){const a=need();
   m.innerHTML=`${askBar()}<h2><bdi dir="ltr">NEED TO ORDER</bdi></h2><p class="hint">أي صنف رصيده يوصل صفر بينزل هنا لوحده، ولما تطلبه يتنقل لقايمة ORDERED.</p>${a.length?`<div class="bar"><button class="btn" id="copy">انسخ القايمة (${a.length})</button></div>${list(a,1)}`:'<p class="empty">مفيش أصناف محتاجة طلب دلوقتي.</p>'}`}
  else if(view==='ordered'){const cell=x=>{const i=D.find(d=>d.p===x.part),[d,t]=stampOf(x.at),c=i?.t.split('|')[0].trim();return`<li><strong class="ok">${x.qty}</strong><div><b><bdi dir="ltr">${E(x.part)}${sig2(x.part)}</bdi></b><span class="inf"><bdi dir="ltr">${E(i?.n)}</bdi></span>${c?`<span>الكود <bdi dir="ltr">${E(c)}</bdi></span>`:''}<span class="inf">التاريخ <bdi dir="ltr">${d}</bdi>، الساعة <bdi dir="ltr">${t}</bdi></span><span>طلبه <bdi>${E(x.by)}</bdi></span>${i&&i.q>0?`<span class="tag ok">الرصيد دلوقتي ${i.q}</span>`:''}</div><button class="btn" data-delord="${E(x.id)}">${askDel===x.id?'متأكد؟ شيله':'شيل من القايمة'}</button></li>`};
@@ -211,7 +220,7 @@ function draw(){if(!D.length)return;tabs();const s=$('q').value.trim(),m=$('main
  else if(view==='one')m.innerHTML=`${last()}<h2>كل اللي رصيدهم 1</h2>${list(one())}`;
  else if(view==='log'){const L=logList(),cell=x=>`<li><strong>${x.qty}</strong><div><b><bdi dir="ltr">${E(x.part)}${sig2(x.part)}</bdi></b><span><bdi dir="ltr">${E(D.find(i=>i.p===x.part)?.n)}</bdi></span>${info[x.id]?`<span class="inf">ماكينة <bdi>${E(info[x.id].mc)}</bdi>، خط <bdi>${E(info[x.id].ln)}</bdi></span><span class="inf">صرفها <bdi>${E(info[x.id].by)}</bdi></span>`:''}<span>من <bdi>${E(locName(x))}</bdi></span><span><bdi dir="ltr">${E(when(x.at))}</bdi></span>${x.place?'<span class="tag l">من بره رصيد المخزن</span>':''}${cur(x)?'':'<span>من قبل آخر شيت</span>'}</div>${noWrite?'':`<button class="btn" data-undo="${E(x.id)}">${!cur(x)?(askDel===x.id?'متأكد؟ امسح':'امسح من السجل'):x.place?'تراجع':'تراجع ورجّعه للاستوك'}</button>`}</li>`;
   m.innerHTML=`<h2>سجل الصرف</h2><p class="hint">السجل ثابت حتى لو الشيت اتغير، وكل عملية بتتمسح لوحدها بعد سنة من تاريخها.</p>${issues.length?`<div class="bar"><input data-f="lq" class="keep lq" type="search" autocomplete="off" placeholder="ابحث في السجل بالبارت نمبر" aria-label="ابحث في سجل الصرف" value="${E(lq)}"><button class="btn p" id="copylog">انسخ (${L.length})</button></div>${lq.trim()?`<p class="hint" role="status">${L.length} عملية، إجمالي ${L.reduce((t,x)=>t+x.qty,0)} قطعة</p>`:''}${L.length?`<ul class="log">${L.slice(0,shown).map(cell).join('')}</ul>${L.length>shown?`<button class="btn more" id="more">اعرض الباقي (${L.length-shown})</button>`:''}`:'<p class="empty">مفيش صرف بالرقم ده.</p>'}`:'<p class="empty">لسه مفيش صرف.</p>'}`}
- else if(view==='all')m.innerHTML=`<h2>كل الأصناف</h2><div class="bar">${brands(D)}</div>${list(D.filter(i=>!brand||i.b===brand))}`;
+ else if(view==='all')m.innerHTML=`<h2>كل الأصناف</h2><div class="bar"><button class="btn p" id="addo">+ إضافة عنصر</button>${brands(D)}</div>${list(D.filter(i=>!brand||i.b===brand))}`;
  else{const nz=need(),pr=zero().filter(i=>i.min>0&&!nz.includes(i)&&!ordered(i)),eq=zero().filter(i=>subs(i).length&&!nz.includes(i)&&!pr.includes(i));
   m.innerHTML=`${askBar()}${last()}${issues.some(cur)?`<div class="alert log1"><strong>${issues.filter(cur).reduce((t,x)=>t+x.qty,0)}</strong><p><b>قطعة اتصرفت من آخر شيت</b>كلها متسجلة في سجل الصرف.</p><button class="btn" data-v="log">سجل الصرف</button></div>`:''}
   ${nz.length?`<h2>خلصوا ومحتاجين طلب</h2>${list(nz,1)}`:''}<h2>قرّبوا يخلصوا أو خلصوا وليهم MRQ</h2><p class="hint">دول الأولى بالطلب.</p>${list([...pr,...low()])}
@@ -241,7 +250,7 @@ $('ntf').onclick=async()=>{if(ntfOn()){LS.set('spares-ntf','0');ntfBtn();return}
  LS.set('spares-ntf','1');ntfBtn();if(!await pop('إشعارات الصرف اشتغلت','هيوصلك إشعار لما حد يصرف من جهاز تاني.','on'))toast('الإشعار ما ظهرش. اقفل التطبيق وافتحه وجرّب تاني.')};
 // ---- hourly refresh: picks up a new sheet or app version. Waits while someone is using the page.
 const HOUR=36e5,born=Date.now();let act=Date.now();for(const e of ['pointerdown','keydown','input'])addEventListener(e,()=>act=Date.now(),{passive:true,capture:true});
-const hourly=()=>{if(Date.now()-born<HOUR||Date.now()-act<3e5||busy||!navigator.onLine)return;location.reload()};
+const hourly=()=>{if(Date.now()-born<HOUR||Date.now()-act<3e5||busy||$('add').open||!navigator.onLine)return;location.reload()};
 setInterval(hourly,6e4);document.addEventListener('visibilitychange',()=>{if(!document.hidden)hourly()});
 // entries older than a year leave the log, judged by the server's clock. Those still lowering the balance stay until a new sheet replaces them.
 let pruned=false;
@@ -269,11 +278,38 @@ async function issue(p){const i=D.find(d=>d.p===p);if(busy||!live||noWrite||!i)r
  catch(e){msg={p,t:fail(e)}}busy=false;refresh()}
 async function undo(id){const x=issues.find(y=>y.id===id);if(busy||!x)return;if(!cur(x)&&askDel!==id){askDel=id;refresh();return}askDel='';busy=true;
  try{await db.multi({['issues/'+id]:null,['orders/inf'+id]:null});issues=issues.filter(y=>y.id!==id);calc();msg={p:x.part,t:!cur(x)?`اتمسحت العملية من السجل. الرصيد زي ما هو.`:x.place?`اتلغى صرف ${x.qty} من ${x.place}. رصيد المخزن زي ما هو.`:`رجّعنا ${x.qty} للاستوك. رصيد ${x.part} دلوقتي ${D.find(i=>i.p===x.part)?.q}.`};toast(msg.t)}catch(e){const t=fail(e)||'التراجع ما اتسجلش.';msg={p:x.part,t,id};toast('ما اتراجعش. جرّب تاني.')}busy=false;refresh()}
+// ---- items added by users
+const mk=i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,q:i.q},np:norm(i.p),ids0:[i.p,i.sig||'',i.alt,i.mat,...i.t.split('|')].map(norm).filter(Boolean),h0:norm([i.p,i.sig||'',i.alt,i.mat,i.t,i.n,i.b,...i.sub].join(' '))});
+function setItems(a){const base=D.filter(i=>!i.u),has=new Set(base.flatMap(i=>i.ids0));added={};const mineI=[];
+ for(const x of a.sort((x,y)=>String(y.at).localeCompare(String(x.at)))){const n=norm(x.p||'');if(!n||!x.n||!Number.isInteger(x.q)||has.has(n))continue;has.add(n);added[x.p]=String(x.at);
+  mineI.push(mk({p:String(x.p),n:String(x.n),t:'',b:'',m:'',bin:String(x.bin||''),q:x.q,s:x.q,rfi:0,s2:0,min:0,alt:'',mat:'',sub:[],first:0,note:'مضاف من التطبيق يوم '+stampOf(x.at)[0]+(x.by?'، أضافه '+x.by:''),u:x.id,ph:0,img:/^[A-Za-z0-9+/=]+$/.test(x.img||'')?x.img:''}))}
+ D=[...mineI,...base];index();calc()}
+// the picture is shrunk on the phone before it is stored
+const shrink=f=>new Promise((y,n)=>{const u=URL.createObjectURL(f),m=new Image();m.onerror=()=>{URL.revokeObjectURL(u);n(0)};m.onload=()=>{const c=document.createElement('canvas');let k=Math.min(1,520/Math.max(m.width,m.height)),o='';
+ for(let t=0;t<6;t++,k*=.8){c.width=Math.max(1,Math.round(m.width*k));c.height=Math.max(1,Math.round(m.height*k));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(m,0,0,c.width,c.height);o=c.toDataURL('image/jpeg',.74).split(',')[1];if(o.length<6e4)break}
+ URL.revokeObjectURL(u);o&&o.length<7e4?y(o):n(0)};m.src=u});
+let pic='',picJob=null;const addErr=t=>{$('adde').textContent=t||'';$('adde').hidden=!t};
+const OFFMSG='إضافة العناصر لسه مش متفعلة في قاعدة البيانات. لازم الـ Rules تتحدّث الأول.';
+function openAdd(){const f=$('addf');f.reset();pic='';picJob=null;$('addp').textContent='دوس عشان تصوّر القطعة أو تختار صورة';addErr(!live?'مفيش اتصال بقاعدة البيانات. اتأكد من النت.':itemsOff?OFFMSG:'');const q=$('q').value.trim();if(q&&/\d/.test(q))f.p.value=q;$('add').showModal();f.n.focus()}
+$('addx').onclick=()=>$('add').close();
+$('addf').img.onchange=e=>{const f=e.target.files[0];if(!f)return;$('addp').textContent='بيجهّز الصورة…';addErr('');picJob=shrink(f).then(b=>{pic=b;$('addp').innerHTML=`<img alt="صورة القطعة" src="data:image/jpeg;base64,${b}">`},()=>{pic='';$('addp').textContent='دوس عشان تختار صورة تانية';addErr('الصورة دي مش بتتفتح. جرّب صورة تانية.')})};
+$('addf').onsubmit=async e=>{e.preventDefault();if(busy)return;const f=e.target,c=v=>v.replace(/[|\s]+/g,' ').trim(),n=c(f.n.value),p=c(f.p.value),b=c(f.bin.value),qs=f.q.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim(),bad=(t,x)=>{addErr(t);x?.focus()};
+ if(!n)return bad('اكتب اسم العنصر.',f.n);if(!norm(p))return bad('اكتب البارت نمبر.',f.p);if(!/^\d{1,6}$/.test(qs)||+qs>1e5)return bad('اكتب الرصيد رقم صحيح، زي 5.',f.q);
+ const o=D.find(d=>d.ids.includes(norm(p)));if(o)return bad(`البارت نمبر ده موجود بالفعل: ${o.n}.`,f.p);
+ if(!live)return bad('مفيش اتصال بقاعدة البيانات. اتأكد من النت.');
+ busy=true;$('adds').disabled=true;$('adds').textContent='بيتسجل…';addErr('');
+ try{await picJob;const id=db.collection('items').doc().id,x={p,n,q:+qs,at:now()};if(b)x.bin=b;if(who.trim())x.by=c(who).slice(0,30);if(pic)x.img=pic;
+  await db.doc('items/'+id).set(x);if(!D.some(d=>d.u===id))setItems([...D.filter(i=>i.u).map(i=>({id:i.u,p:i.p,n:i.n,q:i.raw.q,bin:i.bin,at:added[i.p],img:i.img})),{...x,id}]);
+  busy=false;$('add').close();view='all';$('q').value=p;draw();scrollTo(0,0);toast('العنصر اتضاف للاستوك.')}
+ catch(e){addErr(/permission/i.test(e?.code||e)?OFFMSG:e?.code==='slow'?'النت بطيء ولسه بيتسجل. استنى شوية قبل ما تدوس تاني.':'العنصر ما اتسجلش. جرّب تاني.')}
+ busy=false;$('adds').disabled=false;$('adds').textContent='ضيف'};
+async function delItem(id){if(busy||!live)return;if(askDel!==id){askDel=id;refresh();return}askDel='';busy=true;
+ try{await db.doc('items/'+id).delete();$('dlg').close();$('q').value='';D=D.filter(i=>i.u!==id);added=Object.fromEntries(D.filter(i=>i.u).map(i=>[i.p,added[i.p]]));opener=null;toast('العنصر اتمسح من التطبيق.')}catch{toast('ما اتمسحش. جرّب تاني.')}busy=false;draw()}
 let tt;const toast=s=>{const t=$('toast');t.textContent=s;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)};
 document.addEventListener('click',async e=>{const o=e.target.closest('a[data-order]');if(o){const p=o.dataset.order,q=qtyOk(pick.oq);if(!q){e.preventDefault();omsg={p,t:'اكتب الكمية الأول.'};refresh();document.querySelector(($('dlg').open?'#body ':'#main ')+'[data-f=oq]')?.focus();return}o.href=orderUrl(D.find(i=>i.p===p),q);pick.oby||=who;pend[p]={q,id:pend[p]?.id||'ord'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)};savePend();omsg=null;setTimeout(refresh,50);return}const b=e.target.closest('button');if(!b)return;
  if(b.dataset.v)go(b.dataset.v);else if(b.id==='bell')go('need');else if(b.id==='clr'){$('q').value='';draw();$('q').focus()}
  else if(b.dataset.st){pick.n+=+b.dataset.st;refresh()}
- else if(b.dataset.sent)sent(b.dataset.sent);else if(b.dataset.nosend){delete pend[b.dataset.nosend];savePend();omsg=null;refresh()}else if(b.dataset.delord)delOrd(b.dataset.delord)
+ else if(b.id==='addo')openAdd();else if(b.dataset.itemdel)delItem(b.dataset.itemdel);else if(b.dataset.sent)sent(b.dataset.sent);else if(b.dataset.nosend){delete pend[b.dataset.nosend];savePend();omsg=null;refresh()}else if(b.dataset.delord)delOrd(b.dataset.delord)
  else if(b.dataset.altadd)addAlt(b.dataset.altadd);else if(b.dataset.altdel)delAlt(b.dataset.altdel)
  else if(b.dataset.place){pick.x=b.dataset.place;msg=null;refresh()}
  else if(b.dataset.issue)issue(b.dataset.issue);else if(b.dataset.undo)undo(b.dataset.undo)
@@ -310,7 +346,7 @@ try{who=localStorage.getItem('spares-who')||''}catch{}
 let ready;const loadedP=new Promise(r=>ready=r);
 (async()=>{
  try{const r=await fetch('stock.json');if(!r.ok)throw 0;const a=await r.json();meta=a[0];
-  D=a.slice(1).map(i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,q:i.q},np:norm(i.p),ids0:[i.p,i.sig||'',i.alt,i.mat,...i.t.split('|')].map(norm).filter(Boolean),h0:norm([i.p,i.sig||'',i.alt,i.mat,i.t,i.n,i.b,...i.sub].join(' '))}));
+  D=a.slice(1).map(mk);
   index();meta.id??=meta.updated;stamp();draw();ready()}
  catch{$('main').innerHTML='<p class="empty">الأرصدة ما حمّلتش. اقفل الصفحة وافتحها تاني.</p>';return}
  try{P=Object.fromEntries(await (await fetch('photos.json')).json())}catch{}
@@ -319,6 +355,7 @@ let ready;const loadedP=new Promise(r=>ready=r);
 (async()=>{const d=await (CFG?openDb():Promise.resolve(null)).catch(()=>null);await loadedP;const off=()=>{dbOff=true;live=false;stamp();refresh()};if(!d){off();return}
  d.onLink(on=>{dbOff=!on;if(!on)live=false;stamp();refresh()});
  d.collection('orders').onSnapshot(s=>{db=d;readAlts(s.docs);if(!busy)refresh()},()=>{});
+ d.collection('items').onSnapshot(s=>{itemsOff=false;setItems(s.docs.map(x=>({...x.data(),id:x.id})));if(opener&&!D.some(i=>i.p===opener)){$('dlg').close();opener=null}if(!busy)refresh()},()=>{itemsOff=true});
  d.collection('issues').onSnapshot(s=>{db=d;if(!s.metadata.fromCache){live=true;dbOff=false;stamp()}
   issues=s.docs.map(x=>split({...x.data(),id:x.id})).filter(x=>Number.isInteger(x.qty)&&x.qty>0).sort((a,b)=>String(b.at).localeCompare(String(a.at)));calc();if(!busy)refresh();prune();if(!s.metadata.fromCache)tell()},off)})();
 }
