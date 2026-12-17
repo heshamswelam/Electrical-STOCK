@@ -1,4 +1,4 @@
-# Electrical STOCK
+# Electrical STOCK MONITOR
 
 ## تشغيل زرار «صرف» (مرة واحدة)
 1. افتح https://console.firebase.google.com بحساب Google واعمل Project جديد على خطة Spark المجانية.
