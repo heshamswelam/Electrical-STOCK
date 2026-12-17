@@ -1,0 +1,50 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "issues": {
+      ".read": true,
+      ".indexOn": [
+        "base"
+      ],
+      "$id": {
+        ".write": "!data.exists() || !newData.exists()",
+        ".validate": "newData.hasChildren(['part', 'loc', 'qty', 'base', 'at'])",
+        "part": {
+          ".validate": "newData.isString() && newData.val().length < 60"
+        },
+        "loc": {
+          ".validate": "newData.val() === 's' || newData.val() === 'rfi' || newData.val() === 's2'"
+        },
+        "qty": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 1000 && newData.val() % 1 === 0"
+        },
+        "base": {
+          ".validate": "newData.isString() && newData.val().length < 30"
+        },
+        "at": {
+          ".validate": "newData.isString() && newData.val().length < 40"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "orders": {
+      ".read": true,
+      "$id": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['part', 'at'])",
+        "part": {
+          ".validate": "newData.isString() && newData.val().length < 60"
+        },
+        "at": {
+          ".validate": "newData.isString() && newData.val().length < 40"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
