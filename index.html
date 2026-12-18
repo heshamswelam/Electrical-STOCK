@@ -13,6 +13,7 @@
      sig = the item's SIG number, from the user's "SIG - DS" list: carry it over for every item on an update.
      sb = alternatives of an item, [{p: part no., w: the difference in Arabic, c: 1 if it must be checked first}]: carry over too. Safety parts get none on purpose.
      Items typed in by users live in db path "items" as {p,n,q,bin,by,at,img}; they survive a new sheet, and a sheet item with the same part no. replaces them.
+     ln/lk = other numbers of the item from the user's warehouse list (old/new numbers): carry over on an update.
      photos.json is keyed by part no. -->
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0c1224,#eef1fb);--mut:light-dark(#535c74,#a3adc8);--soft:light-dark(#eef2ff,#151b30);--line:light-dark(#d5dcf2,#2a3354);--blue:#1240e0;--link:light-dark(#1240e0,#92aaff);--red:light-dark(#c8102e,#ff6b7e);--redbg:light-dark(#ffe9ec,#3a121b);--amb:light-dark(#8a5200,#ffc46b);--ok:light-dark(#0a6b3d,#62d79c)}
@@ -145,12 +146,16 @@ const subBox=i=>{if(i.q)return'';const a=subs(i);return a.length?`<div class="al
 // the SIG number is a part number too: an item may have two
 const sig2=p=>{const i=D.find(d=>d.p===p);return two(i)?' / '+E(i.sig):''};
 // every part number of an item with its own place in the store; the SIG number's place is kept as an alt record with that number
-const nums=i=>{const a=alts[i.p]||[],bn=n=>a.find(x=>norm(x.n)===norm(n)&&x.bin)?.bin||'',o=[{n:i.p,bin:place(i),main:1}];
- if(two(i))o.push({n:i.sig,bin:bn(i.sig),sig:1});for(const x of a)if(!o.some(y=>norm(y.n)===norm(x.n)))o.push({n:x.n,bin:x.bin,id:x.id});return o};
+// ln = numbers from the warehouse list (old/new numbers, with their own bin and qty on 06/12/2026); lk = such numbers that are items of the app (live balance)
+const nums=i=>{const a=alts[i.p]||[],bn=n=>a.find(x=>norm(x.n)===norm(n)&&x.bin)?.bin||'',o=[{n:i.p,bin:place(i),q:i.q,main:1}],has=n=>o.some(y=>norm(y.n)===norm(n));
+ if(two(i))o.push({n:i.sig,bin:bn(i.sig)||(i.ln||[]).find(x=>norm(x.n)===norm(i.sig))?.bin||'',sig:1});
+ for(const p of i.lk||[]){const j=D.find(d=>d.p===p);if(j&&!has(p))o.push({n:p,bin:place(j),q:j.q,go:p,d:j.n})}
+ for(const x of i.ln||[])if(!has(x.n))o.push({n:x.n,bin:bn(x.n)||x.bin,q:x.q,wh:1,d:x.d});
+ for(const x of a)if(!has(x.n))o.push({n:x.n,bin:x.bin,id:x.id});return o};
 const two=i=>i&&i.sig&&i.sig!==i.p;
 const setPick=i=>{if(pick.p!==i.p)pick={p:i.p,n:1,l:'',x:'',a:'',mc:'',ln:'',oq:String(pend[i.p]?.q||''),oby:who};return''};
 const detail=i=>setPick(i)+`<article class="item"><figure class="pic"><div data-ph="${E(i.p)}">${img(i)}</div><figcaption>${i.ph===2?'صورة من نفس السلسلة، ممكن تختلف عن القطعة بالظبط. ':i.ph?'الصورة للاسترشاد، راجع الكود قبل الطلب. ':''}<a href="${gq(i)}" target="_blank" rel="noopener">صور أكتر على جوجل</a></figcaption></figure><div>
-<h2><bdi dir="ltr">${E(i.n)}</bdi></h2>${(()=>{const a=nums(i);return a.length<2?`<p class="pn">بارت نمبر <b><bdi dir="ltr">${E(i.p)}</bdi></b></p>`:`<table class="nums"><tr><th>البارت نمبر</th><th>مكانه في المخزن</th></tr>${a.map(x=>`<tr><td><b><bdi dir="ltr">${E(x.n)}</bdi></b>${x.sig?' <small>SIG</small>':''}</td><td>${x.bin?`<b><bdi dir="ltr">${E(x.bin)}</bdi></b>`:'<small>مش متسجل</small>'}</td></tr>`).join('')}</table>`})()}
+<h2><bdi dir="ltr">${E(i.n)}</bdi></h2>${(()=>{const a=nums(i);return a.length<2?`<p class="pn">بارت نمبر <b><bdi dir="ltr">${E(i.p)}</bdi></b></p>`:`<table class="nums"><tr><th>البارت نمبر</th><th>مكانه في المخزن</th><th>رصيده</th></tr>${a.map(x=>`<tr><td>${x.go?`<button class="lnk" data-p="${E(x.go)}"><bdi dir="ltr">${E(x.n)}</bdi></button>`:`<b><bdi dir="ltr">${E(x.n)}</bdi></b>`}${x.sig?' <small>SIG</small>':x.main?'':' <small>رقم تاني</small>'}${x.d&&norm(x.d)!==norm(i.n)?`<br><small><bdi dir="ltr">${E(x.d)}</bdi></small>`:''}</td><td>${x.bin?`<b><bdi dir="ltr">${E(x.bin)}</bdi></b>`:'<small>مش متسجل</small>'}</td><td>${x.q===undefined?'<small>-</small>':`<b class="${x.q>0?'ok':''}">${x.q}</b>${x.wh?' <small>(06/12)</small>':''}`}</td></tr>`).join('')}</table>`})()}
 <div class="tot ${i.q?'':'no'}"><strong class="${cls(i)}">${i.q}</strong><p>TOTAL STOCK<small>${i.q===0?'خلصان، محتاج يتطلب':i.q<i.min?`أقل من المطلوب (${i.min})`:'متوفر'}</small></p></div>
 ${subBox(i)}
 ${orderBox(i)}
@@ -288,7 +293,7 @@ async function issue(p){const i=D.find(d=>d.p===p);if(busy||!live||noWrite||!i)r
 async function undo(id){const x=issues.find(y=>y.id===id);if(busy||!x)return;if(!cur(x)&&askDel!==id){askDel=id;refresh();return}askDel='';busy=true;
  try{await db.multi({['issues/'+id]:null,['orders/inf'+id]:null});issues=issues.filter(y=>y.id!==id);calc();msg={p:x.part,t:!cur(x)?`اتمسحت العملية من السجل. الرصيد زي ما هو.`:x.place?`اتلغى صرف ${x.qty} من ${x.place}. رصيد المخزن زي ما هو.`:`رجّعنا ${x.qty} للاستوك. رصيد ${x.part} دلوقتي ${D.find(i=>i.p===x.part)?.q}.`};toast(msg.t)}catch(e){const t=fail(e)||'التراجع ما اتسجلش.';msg={p:x.part,t,id};toast('ما اتراجعش. جرّب تاني.')}busy=false;refresh()}
 // ---- items added by users
-const mk=i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,q:i.q},np:norm(i.p),ids0:[i.p,i.sig||'',i.alt,i.mat,...i.t.split('|')].map(norm).filter(Boolean),h0:norm([i.p,i.sig||'',i.alt,i.mat,i.t,i.n,i.b,...i.sub].join(' '))});
+const mk=i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,q:i.q},np:norm(i.p),ids0:[i.p,i.sig||'',i.alt,i.mat,...(i.ln||[]).map(x=>x.n),...i.t.split('|')].map(norm).filter(Boolean),h0:norm([i.p,i.sig||'',i.alt,i.mat,...(i.ln||[]).map(x=>x.n),i.t,i.n,i.b,...i.sub].join(' '))});
 function setItems(a){const base=D.filter(i=>!i.u),has=new Set(base.flatMap(i=>i.ids0));added={};const mineI=[];
  for(const x of a.sort((x,y)=>String(y.at).localeCompare(String(x.at)))){const n=norm(x.p||'');if(!n||!x.n||!Number.isInteger(x.q)||has.has(n))continue;has.add(n);added[x.p]=String(x.at);
   mineI.push(mk({p:String(x.p),n:String(x.n),t:'',b:'',m:'',bin:String(x.bin||''),q:x.q,s:x.q,rfi:0,s2:0,min:0,alt:'',mat:'',sub:[],first:0,note:'مضاف من التطبيق يوم '+stampOf(x.at)[0]+(x.by?'، أضافه '+x.by:''),u:x.id,ph:0,img:/^[A-Za-z0-9+/=]+$/.test(x.img||'')?x.img:''}))}
