@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
 <!-- GitHub version. Shared issues are in Firebase Realtime Database (config.js + README.md).
-     Issues (صرف) live in db path "issues" as {part,loc:s|rfi|s2,qty,base,at}; balance shown = sheet minus issues whose base == meta.id. An issue of a ZERO STOCK item from a typed place (e.g. REPAIRED) is stored with part = "PARTNO|PLACE" (fits the database rules) and never lowers the balance. Extra part numbers typed by users live in "orders" under ids starting with "alt", as part = "PARTNO|OTHERNO" (fits the database rules): they are permanent, never clear them on an update. Machine, line and name of an issue live in "orders" under id "inf"+issue id, as part = "MACHINE|LINE|NAME", written and deleted together with the issue: keep these with the issues. A new sheet needs a NEW meta.id, so older issues stop lowering the balance. NEVER delete issues or their "inf" records on an update: the log is permanent, and the page itself removes entries older than one year.
+     Issues (صرف) live in db path "issues" as {part,loc:s|rfi|s2|w,qty,base,at} (w = stock under another number of the item, see wbins); balance shown = sheet minus issues whose base == meta.id. An issue of a ZERO STOCK item from a typed place (e.g. REPAIRED) is stored with part = "PARTNO|PLACE" (fits the database rules) and never lowers the balance. Extra part numbers typed by users live in "orders" under ids starting with "alt", as part = "PARTNO|OTHERNO" (fits the database rules): they are permanent, never clear them on an update. Machine, line and name of an issue live in "orders" under id "inf"+issue id, as part = "MACHINE|LINE|NAME", written and deleted together with the issue: keep these with the issues. A new sheet needs a NEW meta.id, so older issues stop lowering the balance. NEVER delete issues or their "inf" records on an update: the log is permanent, and the page itself removes entries older than one year.
      Smartsheet orders live in "orders" under ids starting with "ord", as part = "PARTNO|QTY|NAME" plus at: they are the ORDERED list, never clear them on an update.
      NEED TO ORDER = balance 0, ran out in the app (issues) or between two sheets (meta.zeroFrom), and no order recorded since it ran out.
      Update: rewrite stock.json only. First record = {id,updated,zeroFrom:{part no: "YYYY-MM-DD" date of the PREVIOUS sheet, for each item that was above 0 there and is 0 now; keep older entries while the item is still 0},newOne:[part nos that dropped to 1 since the last sheet]}; then one record per item.
@@ -121,18 +121,20 @@ const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'
 const norm=s=>String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toUpperCase().replace(/O/g,'0').replace(/[^A-Z0-9\u0621-\u064A]/g,'');
 let D=[],meta={},P={},photosReady=false,view='home',brand='',shown=60,db=null,opener=null;
 let lq='',who='',info={},alts={},amsg=null,askDel='',issues=[],live=false,dbOff=false,noWrite=false,busy=false,pick={p:'',n:1,l:'',x:'',a:'',mc:'',ln:'',oq:'',oby:''},ords=[],omsg=null,msg=null;
-const LOC={s:i=>i.bin||'المخزن',rfi:()=>'RFI',s2:()=>'Sub. 2'};
+// w = stock under the item's other numbers in the warehouse list (06/12/2026), in their own bins; rfi was raised to the RFI boxes total of that list when higher (rfi0 = sheet value). Both are already inside q.
+const wbins=i=>[...new Set((i.ln||[]).filter(x=>x.q>0).map(x=>x.bin||x.n))].join(' / ')||'رقم تاني';
+const LOC={s:i=>i.bin||'المخزن',rfi:()=>'RFI',s2:()=>'Sub. 2',w:i=>wbins(i)};
 // only issues made since the sheet now in use lower the balance; older ones are history
 // (an item added by a user has no sheet: every issue since it was added counts)
 let added={},itemsOff=true;
 const cur=x=>added[x.part]?x.at>=added[x.part]:x.base===meta.id;
 function calc(){for(const i of D)Object.assign(i,i.raw);
  for(const x of issues){if(x.place||!cur(x))continue;const i=D.find(d=>d.p===x.part);if(i&&LOC[x.loc])i[x.loc]=Math.max(0,i[x.loc]-x.qty)}
- for(const i of D)i.q=i.raw.q-['s','rfi','s2'].reduce((t,k)=>t+i.raw[k]-i[k],0)}
+ for(const i of D)i.q=i.raw.q-['s','rfi','s2','w'].reduce((t,k)=>t+i.raw[k]-i[k],0)}
 const zero=()=>D.filter(i=>i.q===0),low=()=>D.filter(i=>i.q>0&&i.q<i.min);
 const fmt=d=>d.split('-').reverse().join('/');
 const img=i=>P[i.p]||i.img?`<img alt="" src="data:image/jpeg;base64,${P[i.p]||i.img}">`:photosReady||!i.ph?'من غير صورة':'';
-const loc=i=>[i.s>0?[i.bin,i.s]:0,i.rfi>0?['RFI',i.rfi]:0,i.s2>0?['Sub. 2',i.s2]:0].filter(Boolean);
+const loc=i=>[i.s>0?[i.bin,i.s]:0,i.rfi>0?['RFI',i.rfi]:0,i.s2>0?['Sub. 2',i.s2]:0,i.w>0?[wbins(i),i.w]:0].filter(Boolean);
 const place=i=>{const l=loc(i);return l.length?l.map(x=>x[0]).join(' + '):i.bin};
 const one=()=>D.filter(i=>i.q===1);
 const cls=i=>i.q===0?'z':i.q<i.min?'l':'';
@@ -149,10 +151,10 @@ const sig2=p=>{const i=D.find(d=>d.p===p);return two(i)?' / '+E(i.sig):''};
 // ln = numbers from the warehouse list (old/new numbers, with their own bin and qty on 06/12/2026); lk = such numbers that are items of the app (live balance)
 // rb = RFI boxes, rp = Repaired shelves of the item (any of its numbers), from the warehouse list of 06/12/2026: carry over on an update
 const wh=i=>{const t=(h,c,a)=>a&&a.length?`<div class="whb"><h3>${h} <small>(شيت المخزن 06/12)</small></h3><table class="nums"><tr><th>البارت نمبر</th><th>${c}</th><th>العدد</th></tr>${a.map(x=>`<tr><td><b><bdi dir="ltr">${E(x.n)}</bdi></b>${x.nt?`<br><small>${E(x.nt)}</small>`:''}</td><td><b><bdi dir="ltr">${E(x.b)}</bdi></b></td><td><b class="${x.q>0?'ok':''}">${x.q}</b>${x.u&&x.u!=='PC'?` <small>${E(x.u)}</small>`:''}</td></tr>`).join('')}</table></div>`:'';return t('صناديق RFI','الصندوق',i.rb)+t('REPAIRED','الرف',i.rp)};
-const nums=i=>{const a=alts[i.p]||[],bn=n=>a.find(x=>norm(x.n)===norm(n)&&x.bin)?.bin||'',o=[{n:i.p,bin:place(i),q:i.q,main:1}],has=n=>o.some(y=>norm(y.n)===norm(n));
+const nums=i=>{const a=alts[i.p]||[],bn=n=>a.find(x=>norm(x.n)===norm(n)&&x.bin)?.bin||'',o=[{n:i.p,bin:[i.s>0||!(i.rfi>0||i.s2>0)?i.bin:'',i.rfi>0?'RFI':'',i.s2>0?'Sub. 2':''].filter(Boolean).join(' + '),q:i.q-(i.w||0),main:1}],has=n=>o.some(y=>norm(y.n)===norm(n));
  if(two(i))o.push({n:i.sig,bin:bn(i.sig)||(i.ln||[]).find(x=>norm(x.n)===norm(i.sig))?.bin||'',sig:1});
  for(const p of i.lk||[]){const j=D.find(d=>d.p===p);if(j&&!has(p))o.push({n:p,bin:place(j),q:j.q,go:p,d:j.n})}
- for(const x of i.ln||[])if(!has(x.n))o.push({n:x.n,bin:bn(x.n)||x.bin,q:x.q,wh:1,d:x.d});
+ for(const x of i.ln||[])if(!has(x.n))o.push({n:x.n,bin:bn(x.n)||x.bin,q:x.q>0&&i.w>=0?Math.min(x.q,i.w):x.q,wh:1,d:x.d});
  for(const x of a)if(!has(x.n))o.push({n:x.n,bin:x.bin,id:x.id});return o};
 const two=i=>i&&i.sig&&i.sig!==i.p;
 const setPick=i=>{if(pick.p!==i.p)pick={p:i.p,n:1,l:'',x:'',a:'',mc:'',ln:'',oq:String(pend[i.p]?.q||''),oby:who};return''};
@@ -295,7 +297,7 @@ async function issue(p){const i=D.find(d=>d.p===p);if(busy||!live||noWrite||!i)r
 async function undo(id){const x=issues.find(y=>y.id===id);if(busy||!x)return;if(!cur(x)&&askDel!==id){askDel=id;refresh();return}askDel='';busy=true;
  try{await db.multi({['issues/'+id]:null,['orders/inf'+id]:null});issues=issues.filter(y=>y.id!==id);calc();msg={p:x.part,t:!cur(x)?`اتمسحت العملية من السجل. الرصيد زي ما هو.`:x.place?`اتلغى صرف ${x.qty} من ${x.place}. رصيد المخزن زي ما هو.`:`رجّعنا ${x.qty} للاستوك. رصيد ${x.part} دلوقتي ${D.find(i=>i.p===x.part)?.q}.`};toast(msg.t)}catch(e){const t=fail(e)||'التراجع ما اتسجلش.';msg={p:x.part,t,id};toast('ما اتراجعش. جرّب تاني.')}busy=false;refresh()}
 // ---- items added by users
-const mk=i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,q:i.q},np:norm(i.p),ids0:[i.p,i.sig||'',i.alt,i.mat,...(i.ln||[]).map(x=>x.n),...i.t.split('|')].map(norm).filter(Boolean),h0:norm([i.p,i.sig||'',i.alt,i.mat,...(i.ln||[]).map(x=>x.n),i.t,i.n,i.b,...i.sub].join(' '))});
+const mk=i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,w:i.w||0,q:i.q},w:i.w||0,np:norm(i.p),ids0:[i.p,i.sig||'',i.alt,i.mat,...(i.ln||[]).map(x=>x.n),...i.t.split('|')].map(norm).filter(Boolean),h0:norm([i.p,i.sig||'',i.alt,i.mat,...(i.ln||[]).map(x=>x.n),i.t,i.n,i.b,...i.sub].join(' '))});
 function setItems(a){const base=D.filter(i=>!i.u),has=new Set(base.flatMap(i=>i.ids0));added={};const mineI=[];
  for(const x of a.sort((x,y)=>String(y.at).localeCompare(String(x.at)))){const n=norm(x.p||'');if(!n||!x.n||!Number.isInteger(x.q)||has.has(n))continue;has.add(n);added[x.p]=String(x.at);
   mineI.push(mk({p:String(x.p),n:String(x.n),t:'',b:'',m:'',bin:String(x.bin||''),q:x.q,s:x.q,rfi:0,s2:0,min:0,alt:'',mat:'',sub:[],first:0,note:'مضاف من التطبيق يوم '+stampOf(x.at)[0]+(x.by?'، أضافه '+x.by:''),u:x.id,ph:0,img:/^[A-Za-z0-9+/=]+$/.test(x.img||'')?x.img:''}))}

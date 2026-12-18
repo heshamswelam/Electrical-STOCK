@@ -14,7 +14,7 @@
           ".validate": "newData.isString() && newData.val().length < 60"
         },
         "loc": {
-          ".validate": "newData.val() === 's' || newData.val() === 'rfi' || newData.val() === 's2'"
+          ".validate": "newData.val() === 's' || newData.val() === 'rfi' || newData.val() === 's2' || newData.val() === 'w'"
         },
         "qty": {
           ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 1000 && newData.val() % 1 === 0"
