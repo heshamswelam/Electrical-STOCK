@@ -13,6 +13,7 @@
      sig = the item's SIG number, from the user's "SIG - DS" list: carry it over for every item on an update.
      sb = alternatives of an item, [{p: part no., w: the difference in Arabic, c: 1 if it must be checked first}]: carry over too. Safety parts get none on purpose.
      Items typed in by users live in db path "items" as {p,n,q,bin,by,at,img}; they survive a new sheet, and a sheet item with the same part no. replaces them.
+     mg = app items merged into this one (same part, other numbers; their stock is in ln); xs = their codes for search.
      ln/lk = other numbers of the item from the user's warehouse list (old/new numbers): carry over on an update.
      photos.json is keyed by part no. -->
 <style>
@@ -136,23 +137,24 @@ function calc(){for(const i of D)Object.assign(i,i.raw);WQ={};const AT={};
  for(const i of D)for(const x of i.ln||[])if(!(x.n in WQ))WQ[x.n]=Math.max(0,+x.q||0);
  for(const k in alts)for(const x of alts[k])if(x.q!=null){WQ[x.n]=x.q;AT[x.n]=x.at||''}
  for(const x of issues){if(x.place)continue;if(x.loc==='w'){if((x.part in AT)?String(x.at)>=AT[x.part]:cur(x))if(x.part in WQ)WQ[x.part]=Math.max(0,WQ[x.part]-x.qty);continue}if(!cur(x))continue;
-  const i=D.find(d=>d.p===x.part);if(i&&LOC[x.loc])i[x.loc]=Math.max(0,i[x.loc]-x.qty)}
- for(const i of D)i.self=i.raw.q-['s','rfi','s2'].reduce((t,k)=>t+i.raw[k]-i[k],0);
- for(const i of D)i.q=i.self+nums(i).reduce((t,o)=>t+(!o.main&&o.q>0?o.q:0),0)}
+  const i=D.find(d=>d.p===x.part);if(i&&LOC[x.loc])i[x.loc]=Math.max(0,i[x.loc]-x.qty);else if(!i&&x.part in WQ)WQ[x.part]=Math.max(0,WQ[x.part]-x.qty)}
+ // TOTAL STOCK (q) = store stock of every number of the part; RFI (rq) is kept apart; Repaired is only shown
+ for(const i of D){i.self=Math.round((i.s+i.s2)*100)/100;i.rq=i.rfi}
+ for(const i of D)i.q=Math.round((i.self+nums(i).reduce((t,o)=>t+(!o.main&&o.q>0?o.q:0),0))*100)/100}
 // what can be issued for an item: each number with stock and its place
 const opts=i=>{const o=[],add=(j,lab)=>{for(const k of Object.keys(LOC))if(j[k]>0)o.push({k:j.p+'~'+k,part:j.p,loc:k,n:j.p,bin:LOC[k](j),max:j[k]})};add(i);
  for(const x of nums(i))if(!x.main&&x.q>0){if(x.go){const j=D.find(d=>d.p===x.go);if(j)add(j)}else if(x.wh)o.push({k:x.n+'~w',part:x.n,loc:'w',n:x.n,bin:x.bin,max:x.q})}return o};
 const zero=()=>D.filter(i=>i.q===0),low=()=>D.filter(i=>i.q>0&&i.q<i.min);
 const fmt=d=>d.split('-').reverse().join('/');
 let PIC={};const pk=p=>String(p).replace(/[.#$\[\]\/]/g,'_');
-const img=i=>{const b=i&&(P[i.p]||PIC[i.p]||i.img);return b?`<img alt="" src="data:image/jpeg;base64,${b}">`:photosReady||!i?.ph?'من غير صورة':''};
+const img=i=>{const b=i&&(P[i.p]||PIC[i.p]||i.img||(i.mg||[]).map(p=>P[p]||PIC[p]).find(Boolean));return b?`<img alt="" src="data:image/jpeg;base64,${b}">`:photosReady||!i?.ph?'من غير صورة':''};
 const loc=i=>[i.s>0?[i.bin,i.s]:0,i.rfi>0?['RFI',i.rfi]:0,i.s2>0?['Sub. 2',i.s2]:0].filter(Boolean);
 const place=i=>{const l=loc(i);return l.length?l.map(x=>x[0]).join(' + '):i.bin};
 const one=()=>D.filter(i=>i.q===1);
-const cls=i=>i.q===0?'z':i.q<i.min?'l':'';
+const cls=i=>i.q===0?(i.rq?'l':'z'):i.q<i.min?'l':'';
 const gq=i=>'https://www.google.com/search?udm=2&q='+encodeURIComponent(i.b+' '+(i.t.split('|')[0].trim()||i.n));
 const row=(i,o,f)=>`<li><button class="row" data-p="${E(i.p)}"><span class="th" data-ph="${E(i.p)}">${img(i)}</span><span><b><bdi dir="ltr">${E(i.p)}</bdi></b>${two(i)?`<b class="sg"><bdi dir="ltr">${E(i.sig)}</bdi></b>`:''}<span class="nm"><bdi dir="ltr">${E(i.n)}</bdi></span>${pend[i.p]?'<span class="tag l">مستني تأكيد Submit</span>':''}${ordered(i)?`<span class="tag ok">اتطلب يوم <bdi dir="ltr">${stampOf(ordered(i).at)[0]}</bdi></span>`:''}${
- i.q===0?(subs(i).length?`<span class="tag ok">${subs(i).length>1?`فيه ${subs(i).length} بدائل في المخزن`:`فيه بديل رصيده ${subs(i)[0].i.q}`}</span>`:i.min>0?`<span class="tag z">المطلوب ${i.min}</span>`:i.first?'<span>مش موجود في شيت المخزن</span>':place(i)?`<span>مكانه <bdi dir="ltr">${E(place(i))}</bdi></span>`:''):i.q<i.min?`<span class="tag l">المطلوب ${i.min}</span>`:place(i)||nums(i).some(x=>!x.main&&x.bin)?`<span>مكانه <bdi dir="ltr">${E([place(i)||'-',...nums(i).filter(x=>!x.main&&x.bin).map(x=>x.bin)].join(' / '))}</bdi></span>`:''}</span><span class="qty ${cls(i)}">${i.q}</span></button>${
+ i.q===0?(i.rq?`<span class="tag l">خلصان، بس ليه ${i.rq} في RFI</span>`:'')+(subs(i).length?`<span class="tag ok">${subs(i).length>1?`فيه ${subs(i).length} بدائل في المخزن`:`فيه بديل رصيده ${subs(i)[0].i.q}`}</span>`:i.min>0?`<span class="tag z">المطلوب ${i.min}</span>`:i.first?'<span>مش موجود في شيت المخزن</span>':place(i)?`<span>مكانه <bdi dir="ltr">${E(place(i))}</bdi></span>`:''):i.q<i.min?`<span class="tag l">المطلوب ${i.min}</span>`:place(i)||nums(i).some(x=>!x.main&&x.bin)?`<span>مكانه <bdi dir="ltr">${E([place(i)||'-',...nums(i).filter(x=>!x.main&&x.bin).map(x=>x.bin)].join(' / '))}</bdi></span>`:''}</span><span class="qty ${cls(i)}">${i.q}</span></button>${
  o?`<button class="btn p" data-p="${E(i.p)}" aria-label="اطلب ${E(i.p)}">اطلب</button>`:''}${f?`<button class="btn p" data-p="${E(i.p)}" aria-label="صرف ${E(i.p)}">صرف</button>`:''}</li>`;
 // alternatives for an item that ran out (sb in stock.json: p = part no., w = the difference, c = must be checked first); only those in stock now
 const subs=i=>i.q?[]:(i.sb||[]).map(x=>({...x,i:D.find(d=>d.p===x.p)})).filter(x=>x.i&&x.i.q>0);
@@ -163,16 +165,16 @@ const sig2=p=>{const i=D.find(d=>d.p===p);return two(i)?' / '+E(i.sig):''};
 // ln = numbers from the warehouse list (old/new numbers, with their own bin and qty on 06/12/2026); lk = such numbers that are items of the app (live balance)
 // rb = RFI boxes, rp = Repaired shelves of the item (any of its numbers), from the warehouse list of 06/12/2026: carry over on an update
 const wh=i=>{const t=(h,c,a)=>a&&a.length?`<div class="whb"><h3>${h} <small>(شيت المخزن 06/12)</small></h3><table class="nums"><tr><th>البارت نمبر</th><th>${c}</th><th>العدد</th></tr>${a.map(x=>`<tr><td><b><bdi dir="ltr">${E(x.n)}</bdi></b>${x.nt?`<br><small>${E(x.nt)}</small>`:''}</td><td><b><bdi dir="ltr">${E(x.b)}</bdi></b></td><td><b class="${x.q>0?'ok':''}">${x.q}</b>${x.u&&x.u!=='PC'?` <small>${E(x.u)}</small>`:''}</td></tr>`).join('')}</table></div>`:'';return t('صناديق RFI','الصندوق',i.rb)+t('REPAIRED','الرف',i.rp)};
-const nums=i=>{const a=alts[i.p]||[],bn=n=>a.find(x=>norm(x.n)===norm(n)&&x.bin)?.bin||'',o=[{n:i.p,bin:[i.s>0||!(i.rfi>0||i.s2>0)?i.bin:'',i.rfi>0?'RFI':'',i.s2>0?'Sub. 2':''].filter(Boolean).join(' + '),q:i.self,main:1}],has=n=>o.some(y=>norm(y.n)===norm(n));
+const nums=i=>{const a=[...(alts[i.p]||[]),...(i.mg||[]).flatMap(p=>alts[p]||[])],bn=n=>a.find(x=>norm(x.n)===norm(n)&&x.bin)?.bin||'',o=[{n:i.p,bin:[i.bin,i.s2>0?'Sub. 2':''].filter(Boolean).join(' + '),q:i.self,main:1}],has=n=>o.some(y=>norm(y.n)===norm(n));
  if(two(i)){const sa=a.find(x=>norm(x.n)===norm(i.sig)&&x.q!=null);o.push({n:sa?sa.n:i.sig,bin:bn(i.sig)||(i.ln||[]).find(x=>norm(x.n)===norm(i.sig))?.bin||'',sig:1,...(sa?{q:WQ[sa.n],wh:1}:{})})}
  for(const p of i.lk||[]){const j=D.find(d=>d.p===p);if(j&&!has(p))o.push({n:p,bin:place(j),q:j.self,go:p,d:j.n})}
- for(const x of i.ln||[])if(!has(x.n))o.push({n:x.n,bin:bn(x.n)||x.bin,q:x.n in WQ?WQ[x.n]:x.q,wh:1,d:x.d});
+ for(const x of i.ln||[])if(!has(x.n))o.push({n:x.n,bin:BINS[x.n]||bn(x.n)||x.bin,q:x.n in WQ?WQ[x.n]:x.q,wh:1,d:x.d});
  for(const x of a)if(!has(x.n))o.push({n:x.n,bin:x.bin,id:x.id,...(x.q!=null?{q:WQ[x.n],wh:1}:{})});return o};
 const two=i=>i&&i.sig&&i.sig!==i.p;
 const setPick=i=>{if(pick.p!==i.p)pick={p:i.p,n:1,l:'',x:'',a:'',mc:'',ln:'',d:'',oq:String(pend[i.p]?.q||''),oby:who};return''};
 const detail=i=>setPick(i)+`<article class="item"><figure class="pic"><div data-ph="${E(i.p)}">${img(i)}</div><figcaption>${!P[i.p]&&!i.img?`<span class="phx">${PIC[i.p]?'صورة متضافة من التطبيق. ':''}<label class="btn">${PIC[i.p]?'غيّر الصورة':'ضيف صورة'}<input type="file" accept="image/*" data-pic="${E(i.p)}" hidden></label>${PIC[i.p]?`<button class="btn" data-picdel="${E(i.p)}">امسح الصورة</button>`:''}</span>`:''}${P[i.p]&&i.ph===2?'صورة من نفس السلسلة، ممكن تختلف عن القطعة بالظبط. ':P[i.p]&&i.ph?'الصورة للاسترشاد، راجع الكود قبل الطلب. ':''}<a href="${gq(i)}" target="_blank" rel="noopener">صور أكتر على جوجل</a></figcaption></figure><div>
 <h2><bdi dir="ltr">${E(i.n)}</bdi></h2>${(()=>{const a=nums(i);return a.length<2?`<p class="pn">بارت نمبر <b><bdi dir="ltr">${E(i.p)}</bdi></b></p>`:`<table class="nums"><tr><th>البارت نمبر</th><th>مكانه في المخزن</th><th>رصيده</th></tr>${a.map(x=>`<tr><td>${x.go?`<button class="lnk" data-p="${E(x.go)}"><bdi dir="ltr">${E(x.n)}</bdi></button>`:`<b><bdi dir="ltr">${E(x.n)}</bdi></b>`}${x.sig?' <small>SIG</small>':x.main?'':' <small>رقم تاني</small>'}${x.d&&norm(x.d)!==norm(i.n)?`<br><small><bdi dir="ltr">${E(x.d)}</bdi></small>`:''}</td><td>${x.bin?`<b><bdi dir="ltr">${E(x.bin)}</bdi></b>`:'<small>مش متسجل</small>'}</td><td>${x.q===undefined?'<small>-</small>':`<b class="${x.q>0?'ok':''}">${x.q}</b>`}</td></tr>`).join('')}</table>`})()}${binBox(i)}${wh(i)}
-<div class="tot ${i.q?'':'no'}"><strong class="${cls(i)}">${i.q}</strong><p>TOTAL STOCK<small>${i.q===0?'خلصان، محتاج يتطلب':i.q<i.min?`أقل من المطلوب (${i.min})`:'متوفر'}</small></p></div>
+<div class="tot ${i.q||i.rq?'':'no'}"><strong class="${cls(i)}">${i.q}</strong><p>TOTAL STOCK<small>${i.q===0?(i.rq?`خلصان، بس ليه ${i.rq} في RFI (رصيد منفصل)`:'خلصان، محتاج يتطلب'):i.rq?`${i.q<i.min?`أقل من المطلوب (${i.min})`:'متوفر'} · وليه ${i.rq} في RFI (رصيد منفصل)`:i.q<i.min?`أقل من المطلوب (${i.min})`:'متوفر'}</small></p></div>
 ${subBox(i)}
 ${orderBox(i)}
 ${issueBox(i)}
@@ -197,8 +199,8 @@ let pend={};try{pend=JSON.parse(localStorage.getItem('spares-pend'))||{}}catch{}
 const savePend=()=>{try{localStorage.setItem('spares-pend',JSON.stringify(pend))}catch{}};
 const lastOrd=p=>ords.find(x=>x.part===p);
 // when the item ran out: its last issue from stock, or the sheet period in which it dropped to 0. '' = it was already 0 when the app started
-const ranOut=i=>i.q?'':i.raw.q>0?issues.find(x=>x.part===i.p&&cur(x)&&!x.place)?.at||'':(meta.zeroFrom||{})[i.p]||'';
-const ordered=i=>{const o=i.q===0&&lastOrd(i.p);return o&&o.at>=ranOut(i)?o:null};
+const ranOut=i=>i.q||i.rq?'':i.raw.q>0||(i.ln||[]).some(x=>x.q>0)?issues.filter(x=>(x.part===i.p||(i.ln||[]).some(y=>y.n===x.part))&&!x.place&&(cur(x)||x.loc==='w')).map(x=>x.at).sort().pop()||'':(meta.zeroFrom||{})[i.p]||'';
+const ordered=i=>{const o=i.q===0&&[i.p,...(i.mg||[])].map(lastOrd).filter(Boolean).sort((a,b)=>b.at.localeCompare(a.at))[0];return o&&o.at>=ranOut(i)?o:null};
 const need=()=>D.filter(i=>ranOut(i)&&!ordered(i)).sort((a,b)=>ranOut(b).localeCompare(ranOut(a)));
 const qtyOk=v=>{const n=+norm(v);return Number.isInteger(n)&&n>0&&n<1e4?n:0};
 const orderBox=i=>{if(i.q&&!pend[i.p])return'';const w=pend[i.p],o=ordered(i),m=omsg&&omsg.p===i.p?`<p role="status"><b class="${omsg.ok?'ok':'z'}">${E(omsg.t)}</b></p>`:'',
@@ -212,7 +214,7 @@ async function sent(p){if(busy||!live||!pend[p])return;const q=qtyOk(pick.oq),by
  catch(e){omsg={p,t:e?.code==='slow'?'النت بطيء ولسه بيتسجل. استنى شوية قبل ما تدوس تاني.':'الطلب ما اتسجلش في التطبيق. اتأكد من النت ودوس «تم» تاني، وما تبعتش الفورم مرتين.'}}busy=false;refresh()}
 async function delOrd(id){if(busy||!live)return;if(askDel!==id){askDel=id;refresh();return}askDel='';busy=true;
  try{await db.doc('orders/'+id).delete();ords=ords.filter(x=>x.id!==id);toast('اتشال من ORDERED. الطلب على Smartsheet زي ما هو.')}catch{toast('ما اتشالش. جرّب تاني.')}busy=false;refresh()}
-const issueBox=i=>{const os=opts(i);if(!os.some(o=>o.k===pick.l))pick.l=os[0]?.k||'';const z=!i.q,mx=z?99:os.find(o=>o.k===pick.l)?.max;pick.n=Math.min(Math.max(1,pick.n),mx||1);
+const issueBox=i=>{const os=opts(i);if(!os.some(o=>o.k===pick.l))pick.l=os[0]?.k||'';const z=!i.q&&!i.rq,mx=z?99:os.find(o=>o.k===pick.l)?.max;pick.n=Math.min(Math.max(1,pick.n),mx||1);
  const m=msg&&msg.p===i.p?`<p role="status">${E(msg.t)}${msg.id?` <button class="lnk" data-undo="${E(msg.id)}">تراجع</button>`:''}</p>`:'';
  return`<div class="iss"><b>${z?'صرف من مكان تاني':'صرف من المخزن'}</b>${!CFG?'<p>الصرف لسه ما اتفعلش: قاعدة البيانات المشتركة مش متوصلة.</p>':!live&&!dbOff?`<p>بيوصّل بالمخزن…</p>`:`${!live?'<p>مفيش نت دلوقتي: الصرف هيتسجل على الجهاز ويتبعت للكل أول ما النت يرجع.</p>':''}${z?`<p>رصيد المخزن صفر. لو القطعة موجودة في مكان تاني، اكتبه هنا.</p><div class="ln"><input data-f="x" class="keep iplace" type="text" maxlength="30" autocomplete="off" placeholder="مكان الصرف، زي REPAIRED" aria-label="مكان الصرف" value="${E(pick.x)}">${places().map(x=>`<button class="btn chip" data-place="${E(x)}"><bdi>${E(x)}</bdi></button>`).join('')}</div>`:''}${!z&&os.length>1?`<label class="fl inum">الرقم اللي هتصرفه<select id="iloc" aria-label="الرقم اللي هتصرفه">${os.map(o=>`<option value="${E(o.k)}" ${o.k===pick.l?'selected':''}>${E(o.n)} — ${E(o.bin||'مكانه مش متسجل')} (رصيده ${o.max})</option>`).join('')}</select></label>`:!z&&os[0]&&os[0].part!==i.p?`<p>هيتصرف من رقم <b><bdi dir="ltr">${E(os[0].n)}</bdi></b> من <b><bdi dir="ltr">${E(os[0].bin||'-')}</bdi></b></p>`:''}${whoFor(i)}<div class="ln"><div class="stp"><button data-st="1" aria-label="زوّد الكمية" ${pick.n>=mx?'disabled':''}>+</button><output aria-label="الكمية">${pick.n}</output><button data-st="-1" aria-label="قلل الكمية" ${pick.n<2?'disabled':''}>−</button></div><button class="btn p go" data-issue="${E(i.p)}" ${busy?'disabled':''}>${busy?'بيتسجل…':'صرف'}</button></div>`}${m}</div>`};
 const altBox=i=>{const a=alts[i.p]||[];if(!live&&!a.length)return'';
@@ -242,7 +244,7 @@ function draw(){if(!D.length)return;tabs();const s=$('q').value.trim(),m=$('main
   m.innerHTML=r.length===1?detail(r[0]):r.length?`<h2>${r.length} نتيجة</h2><p class="hint">دوس على الصنف عشان تشوف كل بياناته.</p>${list(r,0,1)}`:`<div class="empty"><h2>البارت نمبر ده مش موجود في الشيت</h2><p class="hint">راجع الرقم، أو جرّب جزء منه أو كود الماركة زي <bdi>KL3062</bdi>.</p><button class="btn p" id="addo">+ إضافة عنصر</button></div>`;return}
  if(view==='need'){const a=need();
   m.innerHTML=`${askBar()}<h2><bdi dir="ltr">NEED TO ORDER</bdi></h2><p class="hint">أي صنف رصيده يوصل صفر بينزل هنا لوحده، ولما تطلبه يتنقل لقايمة ORDERED.</p>${a.length?`<div class="bar"><button class="btn" id="copy">انسخ القايمة (${a.length})</button></div>${list(a,1)}`:'<p class="empty">مفيش أصناف محتاجة طلب دلوقتي.</p>'}`}
- else if(view==='ordered'){const cell=x=>{const i=D.find(d=>d.p===x.part),[d,t]=stampOf(x.at),c=i?.t.split('|')[0].trim();return`<li><strong class="ok">${x.qty}</strong><div><b><bdi dir="ltr">${E(x.part)}${sig2(x.part)}</bdi></b><span class="inf"><bdi dir="ltr">${E(i?.n)}</bdi></span>${c?`<span>الكود <bdi dir="ltr">${E(c)}</bdi></span>`:''}<span class="inf">التاريخ <bdi dir="ltr">${d}</bdi>، الساعة <bdi dir="ltr">${t}</bdi></span><span>طلبه <bdi>${E(x.by)}</bdi></span>${i&&i.q>0?`<span class="tag ok">الرصيد دلوقتي ${i.q}</span>`:''}</div><button class="btn" data-delord="${E(x.id)}">${askDel===x.id?'متأكد؟ شيله':'شيل من القايمة'}</button></li>`};
+ else if(view==='ordered'){const cell=x=>{const i=owner(x.part),[d,t]=stampOf(x.at),c=i?.t.split('|')[0].trim();return`<li><strong class="ok">${x.qty}</strong><div><b><bdi dir="ltr">${E(x.part)}${sig2(x.part)}</bdi></b><span class="inf"><bdi dir="ltr">${E(i?.n)}</bdi></span>${c?`<span>الكود <bdi dir="ltr">${E(c)}</bdi></span>`:''}<span class="inf">التاريخ <bdi dir="ltr">${d}</bdi>، الساعة <bdi dir="ltr">${t}</bdi></span><span>طلبه <bdi>${E(x.by)}</bdi></span>${i&&i.q>0?`<span class="tag ok">الرصيد دلوقتي ${i.q}</span>`:''}</div><button class="btn" data-delord="${E(x.id)}">${askDel===x.id?'متأكد؟ شيله':'شيل من القايمة'}</button></li>`};
   m.innerHTML=`${askBar()}<h2><bdi dir="ltr">ORDERED</bdi></h2><p class="hint">كل طلب اتبعت على Smartsheet، بالكمية والتاريخ والوقت واسم اللي طلب.</p>${ords.length?`<div class="bar"><button class="btn" id="copyord">انسخ القايمة (${ords.length})</button></div><ul class="log">${ords.slice(0,shown).map(cell).join('')}</ul>${ords.length>shown?`<button class="btn more" id="more">اعرض الباقي (${ords.length-shown})</button>`:''}`:'<p class="empty">لسه مفيش طلبات متسجلة.</p>'}`}
  else if(view==='low')m.innerHTML=`<h2>رصيدهم أقل من المطلوب</h2><p class="hint">لسه فيهم رصيد، بس أقل من رقم MRQ المكتوب في الشيت.</p>${list(low())}`;
  else if(view==='one')m.innerHTML=`${last()}<h2>كل اللي رصيدهم 1</h2>${list(one())}`;
@@ -320,8 +322,8 @@ async function addAlt(p){const i=D.find(d=>d.p===p),n=pick.a.replace(/[|\s]+/g,'
  catch(e){amsg={p,t:e?.code==='slow'?'النت بطيء ولسه بيتحفظ. استنى شوية.':'الرقم ما اتحفظش. اتأكد من النت وجرّب تاني.'}}busy=false;refresh()}
 async function delAlt(id){if(askDel!==id){askDel=id;refresh();return}askDel='';if(busy)return;const p=Object.keys(alts).find(k=>alts[k].some(x=>x.id===id));if(!p)return;busy=true;
  try{const n=alts[p].find(x=>x.id===id).n;await db.doc('orders/'+id).delete();alts[p]=alts[p].filter(x=>x.id!==id);index();calc();amsg={p,t:`اتمسح ${n}.`}}catch{amsg={p,t:'ما اتمسحش. جرّب تاني.'}}busy=false;refresh()}
-async function issue(p){const i=D.find(d=>d.p===p);if(busy||noWrite||!i)return;const place=i.q?'':pick.x.replace(/[|\s]+/g,' ').trim();
- if(!i.q&&!place){msg={p,t:'اكتب مكان الصرف الأول.'};refresh();document.querySelector(($('dlg').open?'#body':'#main')+' .iplace')?.focus();return}const op=opts(i).find(o=>o.k===pick.l);if(i.q&&!(op&&op.max>=pick.n))return;
+async function issue(p){const i=D.find(d=>d.p===p);if(busy||noWrite||!i)return;const place=i.q||i.rq?'':pick.x.replace(/[|\s]+/g,' ').trim();
+ if(!i.q&&!i.rq&&!place){msg={p,t:'اكتب مكان الصرف الأول.'};refresh();document.querySelector(($('dlg').open?'#body':'#main')+' .iplace')?.focus();return}const op=opts(i).find(o=>o.k===pick.l);if((i.q||i.rq)&&!(op&&op.max>=pick.n))return;
  const c=v=>v.replace(/[|\s]+/g,' ').trim(),mc=c(pick.mc).slice(0,28),ln=c(pick.ln).slice(0,8),by=c(who).slice(0,20);let miss=!mc?['اكتب اسم الماكينة الأول.','[data-f=mc]']:!ln?['اكتب رقم الخط الأول.','[data-f=ln]']:!by?['اكتب اسم اللي بيصرف الأول.','[data-f=who]']:0;
  const dd=pick.d||today();if(!miss&&(!/^\d{4}-\d\d-\d\d$/.test(dd)||dd>today()||dd<ymd(Date.now()-365*864e5)))miss=['اختار تاريخ صرف صحيح، مش بعد النهارده ومش أقدم من سنة.','[data-f=d]'];
  if(miss){msg={p,t:miss[0]};refresh();document.querySelector(($('dlg').open?'#body ':'#main ')+miss[1])?.focus();return}
@@ -331,14 +333,14 @@ async function issue(p){const i=D.find(d=>d.p===p);if(busy||noWrite||!i)return;c
  if(db&&live)try{await db.multi({['issues/'+id]:x,['orders/inf'+id]:inf});sent=true;OUT=OUT.filter(o=>o.id!==id);saveOut();issues=issues.map(y=>y.id===id?{...y,out:0}:y)}
   catch(e){if(/permission/i.test(e?.code||e)){OUT=OUT.filter(o=>o.id!==id);saveOut();issues=issues.filter(y=>y.id!==id);calc();msg={p,t:fail(e)};busy=false;refresh();return}}
  calc();pick.n=1;pick.d='';
- msg={p,id,t:(dd!==ymd(x.at)?`بتاريخ ${dmy(dd)}: `:'')+(place?`اتصرف ${x.qty} من ${place} واتسجل في سجل الصرف. رصيد المخزن زي ما هو.`:`اتصرف ${x.qty} من ${locName(x)}. ${i.q===0?'الصنف خلص ونزل في NEED TO ORDER.':i.q===1?'فاضل قطعة واحدة بس.':`الرصيد دلوقتي ${i.q}.`}`)+(sent?'':' مفيش نت دلوقتي: الصرف متسجل على الجهاز وهيتبعت للكل أول ما النت يرجع، ما تكررهوش.')};
+ msg={p,id,t:(dd!==ymd(x.at)?`بتاريخ ${dmy(dd)}: `:'')+(place?`اتصرف ${x.qty} من ${place} واتسجل في سجل الصرف. رصيد المخزن زي ما هو.`:`اتصرف ${x.qty} من ${locName(x)}. ${i.q===0?(i.rq?`المخزن خلص، فاضل ${i.rq} في RFI.`:'الصنف خلص ونزل في NEED TO ORDER.'):i.q===1?'فاضل قطعة واحدة بس.':`الرصيد دلوقتي ${i.q}.`}`)+(sent?'':' مفيش نت دلوقتي: الصرف متسجل على الجهاز وهيتبعت للكل أول ما النت يرجع، ما تكررهوش.')};
  busy=false;refresh()}
 async function undo(id){const x=issues.find(y=>y.id===id);if(busy||!x)return;
  if(OUT.some(o=>o.id===id)&&!flushing){OUT=OUT.filter(o=>o.id!==id);saveOut();issues=issues.filter(y=>y.id!==id);calc();msg={p:owner(x.part)?.p||x.part,t:`اتلغى الصرف. رجّعنا ${x.qty} للاستوك.`};toast(msg.t);refresh();return}
  if(!db||!live){toast('محتاج نت عشان التراجع يتسجل عند الكل.');return}if(!cur(x)&&askDel!==id){askDel=id;refresh();return}askDel='';busy=true;
  try{await db.multi({['issues/'+id]:null,['orders/inf'+id]:null});issues=issues.filter(y=>y.id!==id);calc();msg={p:msg&&msg.id===id?msg.p:owner(x.part)?.p||x.part,t:!cur(x)?`اتمسحت العملية من السجل. الرصيد زي ما هو.`:x.place?`اتلغى صرف ${x.qty} من ${x.place}. رصيد المخزن زي ما هو.`:`رجّعنا ${x.qty} للاستوك. رصيد ${x.part} دلوقتي ${D.find(i=>i.p===x.part)?.q}.`};toast(msg.t)}catch(e){const t=fail(e)||'التراجع ما اتسجلش.';msg={p:x.part,t,id};toast('ما اتراجعش. جرّب تاني.')}busy=false;refresh()}
 // ---- items added by users
-const mk=i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,q:i.q},self:i.q,bin0:i.bin,np:norm(i.p),ids0:[i.p,i.sig||'',i.alt,i.mat,...(i.ln||[]).map(x=>x.n),...i.t.split('|')].map(norm).filter(Boolean),h0:norm([i.p,i.sig||'',i.alt,i.mat,...(i.ln||[]).map(x=>x.n),i.t,i.n,i.b,...i.sub].join(' '))});
+const mk=i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,q:i.q},self:i.q,bin0:i.bin,np:norm(i.p),ids0:[i.p,i.sig||'',i.alt,i.mat,...(i.ln||[]).map(x=>x.n),...i.t.split('|')].map(norm).filter(Boolean),h0:norm([i.p,i.sig||'',i.alt,i.mat,...(i.ln||[]).map(x=>x.n),i.t,i.n,i.b,i.xs||'',...i.sub].join(' '))});
 function setItems(a){const base=D.filter(i=>!i.u),has=new Set(base.flatMap(i=>i.ids0));added={};const mineI=[];
  for(const x of a.sort((x,y)=>String(y.at).localeCompare(String(x.at)))){const n=norm(x.p||'');if(!n||!x.n||!Number.isInteger(x.q)||has.has(n))continue;has.add(n);added[x.p]=String(x.at);
   mineI.push(mk({p:String(x.p),n:String(x.n),t:'',b:'',m:'',bin:String(x.bin||''),q:x.q,s:x.q,rfi:0,s2:0,min:0,alt:'',mat:'',sub:[],first:0,note:'مضاف من التطبيق يوم '+stampOf(x.at)[0]+(x.by?'، أضافه '+x.by:''),u:x.id,ph:0,img:/^[A-Za-z0-9+/=]+$/.test(x.img||'')?x.img:''}))}
@@ -374,7 +376,7 @@ document.addEventListener('click',async e=>{const o=e.target.closest('a[data-ord
  else if(b.dataset.picdel)delPic(b.dataset.picdel);else if(b.dataset.binedit){const i=D.find(d=>d.p===b.dataset.binedit);pick.be=1;pick.bn=i?.bin||'';refresh();setTimeout(()=>document.querySelector('.ibin')?.focus(),0)}else if(b.dataset.bincancel){pick.be=0;refresh()}else if(b.dataset.binsave)saveBin(b.dataset.binsave);else if(b.dataset.binreset)resetBin(b.dataset.binreset);else if(b.dataset.issue)issue(b.dataset.issue);else if(b.dataset.undo)undo(b.dataset.undo)
  else if(b.id==='copyord')copy('Part No.\tDescription\tQty\tOrdered by\tDate\tTime\n'+ords.map(x=>[x.part,D.find(i=>i.p===x.part)?.n,x.qty,x.by,...stampOf(x.at)].join('\t')).join('\n'),ords.length)
  else if(b.id==='copylog')copy('Part No.\tDescription\tQty issued\tFrom\tFrom stock\tMachine\tLine\tIssued by\tDate\tTime\tSince last sheet\n'+logList().map(x=>[x.part,owner(x.part)?.n,x.qty,locName(x),x.place?'No':'Yes',info[x.id]?.mc,info[x.id]?.ln,info[x.id]?.by,...(back(x)?[dmy(back(x)),'']:stampOf(x.at)),cur(x)?'Yes':'No'].join('\t')).join('\n'),logList().length)
- else if(b.dataset.p){msg=amsg=omsg=null;askDel='';pick.p='';opener=b.dataset.p;$('body').innerHTML=detail(D.find(i=>i.p===opener));if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0}
+ else if(b.dataset.p){msg=amsg=omsg=null;askDel='';pick.p='';opener=b.dataset.p;const oi=D.find(i=>i.p===opener)||owner(opener);if(oi)opener=oi.p;$('body').innerHTML=detail(oi);if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0}
  else if(b.id==='close')$('dlg').close();else if(b.id==='more'){shown=1e4;draw()}
  else if(b.id==='copy'){const a=need();copy('Part No.\tDescription\tType / Order No.\tBrand\tMRQ\tSIG No.\tOther Part No.\n'+a.map(i=>[i.p,i.n,i.t,i.b,i.min||'',i.sig||'',(alts[i.p]||[]).map(x=>x.n+(x.bin?' ('+x.bin+')':'')).join(' / ')].join('\t')).join('\n'),a.length)}});
 let inst=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;$('inst').hidden=false});$('inst').onclick=async()=>{inst?.prompt();await inst?.userChoice;$('inst').hidden=true};
