@@ -13,6 +13,7 @@
      sig = the item's SIG number, from the user's "SIG - DS" list: carry it over for every item on an update.
      sb = alternatives of an item, [{p: part no., w: the difference in Arabic, c: 1 if it must be checked first}]: carry over too. Safety parts get none on purpose.
      Items typed in by users live in db path "items" as {p,n,q,bin,by,at,img}; they survive a new sheet, and a sheet item with the same part no. replaces them.
+     x = item that came from the warehouse stock export (not from the electrical sheet); meta.at = when that sheet was loaded: counts typed in the app before it are replaced by the sheet.
      mg = app items merged into this one (same part, other numbers; their stock is in ln); xs = their codes for search.
      ln/lk = other numbers of the item from the user's warehouse list (old/new numbers): carry over on an update.
      photos.json is keyed by part no. -->
@@ -134,9 +135,9 @@ let added={},itemsOff=true;
 const cur=x=>added[x.part]?x.at>=added[x.part]:x.base===meta.id;
 // a second number typed in the app with its own stock (alts q, saved at "at") counts like a warehouse-list number; only issues after it was saved come off it
 // stock counted in the app (ADJ, orders/adj*): a number's quantity set at "at"; it holds until a newer sheet, and only issues after it come off
-function calc(){const ok=a=>a&&String(a.at).slice(0,10)>=String(meta.updated||'');for(const i of D){Object.assign(i,i.raw);i.adjAt='';const a=ADJ[i.p];if(ok(a)){i.s=a.q;i.s2=0;i.adjAt=a.at}}WQ={};const AT={};
+function calc(){const ok=a=>a&&String(a.at)>=String(meta.at||meta.updated||'');for(const i of D){Object.assign(i,i.raw);i.adjAt='';const a=ADJ[i.p];if(ok(a)){i.s=a.q;i.s2=0;i.adjAt=a.at}}WQ={};const AT={};
  for(const i of D)for(const x of i.ln||[])if(!(x.n in WQ))WQ[x.n]=Math.max(0,+x.q||0);
- for(const k in alts)for(const x of alts[k])if(x.q!=null){WQ[x.n]=x.q;AT[x.n]=x.at||''}
+ for(const k in alts)for(const x of alts[k])if(x.q!=null&&String(x.at||'')>=String(meta.at||'')){WQ[x.n]=x.q;AT[x.n]=x.at||''}
  for(const n in ADJ)if(!D.some(i=>i.p===n)&&ok(ADJ[n])&&!(AT[n]>ADJ[n].at)){WQ[n]=ADJ[n].q;AT[n]=ADJ[n].at}
  for(const x of issues){if(x.place)continue;if(x.loc==='w'){if((x.part in AT)?String(x.at)>=AT[x.part]:cur(x))if(x.part in WQ)WQ[x.part]=Math.max(0,WQ[x.part]-x.qty);continue}
   {const j=D.find(d=>d.p===x.part);if(j&&j.adjAt&&x.loc!=='rfi'){if(String(x.at)>=j.adjAt)j.s=Math.max(0,j.s-x.qty);continue}}if(!cur(x))continue;
