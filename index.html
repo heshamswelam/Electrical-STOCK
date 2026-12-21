@@ -81,7 +81,7 @@ ul.list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:re
 .item{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
 .pic{margin:0}.pic div{background:#fff;border:1px solid var(--line);border-radius:14px;aspect-ratio:4/3;display:grid;place-items:center;overflow:hidden;color:#535c74}
 .pic div{position:relative}.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:10px}#q::-webkit-search-cancel-button{display:none}.pic figcaption{font-size:14px;color:var(--mut);margin-top:6px}
-.pic a{color:var(--link);display:inline-block;padding-block:8px}
+.pic a{color:var(--link);display:inline-block;padding-block:8px}.phx{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}.phx .btn{cursor:pointer}
 .item h2{margin:0;font-size:22px;line-height:1.3}.pn{font-size:18px;margin:4px 0 12px;color:var(--mut)}.pn b{color:var(--ink)}.nums{border-collapse:collapse;width:100%;margin:6px 0 12px;font-size:17px}.nums th{font-size:13px;font-weight:500;color:var(--mut);text-align:start;padding:0 0 4px}.nums td{border-top:1px solid var(--line);padding:7px 0}.nums td+td,.nums th+th{padding-inline-start:12px}.nums small{color:var(--mut);font-size:13px}.whb{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 12px}.whb h3{margin:2px 0 0;font-size:16px}.whb h3 small{color:var(--mut);font-weight:400;font-size:12px}.whb .nums{margin:4px 0 0}
 .tot{display:flex;align-items:center;gap:16px;background:var(--soft);border-radius:14px;padding:12px 18px}
 .tot.no{background:var(--redbg)}.tot strong{font-size:72px;line-height:1;color:var(--ok)}.tot p{margin:0;font-weight:700;font-size:18px}.tot small{display:block;font-weight:400;font-size:15px}
@@ -142,7 +142,8 @@ const opts=i=>{const o=[],add=(j,lab)=>{for(const k of Object.keys(LOC))if(j[k]>
  for(const x of nums(i))if(!x.main&&x.q>0){if(x.go){const j=D.find(d=>d.p===x.go);if(j)add(j)}else if(x.wh)o.push({k:x.n+'~w',part:x.n,loc:'w',n:x.n,bin:x.bin,max:x.q})}return o};
 const zero=()=>D.filter(i=>i.q===0),low=()=>D.filter(i=>i.q>0&&i.q<i.min);
 const fmt=d=>d.split('-').reverse().join('/');
-const img=i=>P[i.p]||i.img?`<img alt="" src="data:image/jpeg;base64,${P[i.p]||i.img}">`:photosReady||!i.ph?'من غير صورة':'';
+let PIC={};const pk=p=>String(p).replace(/[.#$\[\]\/]/g,'_');
+const img=i=>{const b=i&&(P[i.p]||PIC[i.p]||i.img);return b?`<img alt="" src="data:image/jpeg;base64,${b}">`:photosReady||!i?.ph?'من غير صورة':''};
 const loc=i=>[i.s>0?[i.bin,i.s]:0,i.rfi>0?['RFI',i.rfi]:0,i.s2>0?['Sub. 2',i.s2]:0].filter(Boolean);
 const place=i=>{const l=loc(i);return l.length?l.map(x=>x[0]).join(' + '):i.bin};
 const one=()=>D.filter(i=>i.q===1);
@@ -167,7 +168,7 @@ const nums=i=>{const a=alts[i.p]||[],bn=n=>a.find(x=>norm(x.n)===norm(n)&&x.bin)
  for(const x of a)if(!has(x.n))o.push({n:x.n,bin:x.bin,id:x.id});return o};
 const two=i=>i&&i.sig&&i.sig!==i.p;
 const setPick=i=>{if(pick.p!==i.p)pick={p:i.p,n:1,l:'',x:'',a:'',mc:'',ln:'',d:'',oq:String(pend[i.p]?.q||''),oby:who};return''};
-const detail=i=>setPick(i)+`<article class="item"><figure class="pic"><div data-ph="${E(i.p)}">${img(i)}</div><figcaption>${i.ph===2?'صورة من نفس السلسلة، ممكن تختلف عن القطعة بالظبط. ':i.ph?'الصورة للاسترشاد، راجع الكود قبل الطلب. ':''}<a href="${gq(i)}" target="_blank" rel="noopener">صور أكتر على جوجل</a></figcaption></figure><div>
+const detail=i=>setPick(i)+`<article class="item"><figure class="pic"><div data-ph="${E(i.p)}">${img(i)}</div><figcaption>${!P[i.p]&&!i.img?`<span class="phx">${PIC[i.p]?'صورة متضافة من التطبيق. ':''}<label class="btn">${PIC[i.p]?'غيّر الصورة':'ضيف صورة'}<input type="file" accept="image/*" data-pic="${E(i.p)}" hidden></label>${PIC[i.p]?`<button class="btn" data-picdel="${E(i.p)}">امسح الصورة</button>`:''}</span>`:''}${P[i.p]&&i.ph===2?'صورة من نفس السلسلة، ممكن تختلف عن القطعة بالظبط. ':P[i.p]&&i.ph?'الصورة للاسترشاد، راجع الكود قبل الطلب. ':''}<a href="${gq(i)}" target="_blank" rel="noopener">صور أكتر على جوجل</a></figcaption></figure><div>
 <h2><bdi dir="ltr">${E(i.n)}</bdi></h2>${(()=>{const a=nums(i);return a.length<2?`<p class="pn">بارت نمبر <b><bdi dir="ltr">${E(i.p)}</bdi></b></p>`:`<table class="nums"><tr><th>البارت نمبر</th><th>مكانه في المخزن</th><th>رصيده</th></tr>${a.map(x=>`<tr><td>${x.go?`<button class="lnk" data-p="${E(x.go)}"><bdi dir="ltr">${E(x.n)}</bdi></button>`:`<b><bdi dir="ltr">${E(x.n)}</bdi></b>`}${x.sig?' <small>SIG</small>':x.main?'':' <small>رقم تاني</small>'}${x.d&&norm(x.d)!==norm(i.n)?`<br><small><bdi dir="ltr">${E(x.d)}</bdi></small>`:''}</td><td>${x.bin?`<b><bdi dir="ltr">${E(x.bin)}</bdi></b>`:'<small>مش متسجل</small>'}</td><td>${x.q===undefined?'<small>-</small>':`<b class="${x.q>0?'ok':''}">${x.q}</b>`}</td></tr>`).join('')}</table>`})()}${wh(i)}
 <div class="tot ${i.q?'':'no'}"><strong class="${cls(i)}">${i.q}</strong><p>TOTAL STOCK<small>${i.q===0?'خلصان، محتاج يتطلب':i.q<i.min?`أقل من المطلوب (${i.min})`:'متوفر'}</small></p></div>
 ${subBox(i)}
@@ -211,7 +212,7 @@ async function delOrd(id){if(busy||!live)return;if(askDel!==id){askDel=id;refres
  try{await db.doc('orders/'+id).delete();ords=ords.filter(x=>x.id!==id);toast('اتشال من ORDERED. الطلب على Smartsheet زي ما هو.')}catch{toast('ما اتشالش. جرّب تاني.')}busy=false;refresh()}
 const issueBox=i=>{const os=opts(i);if(!os.some(o=>o.k===pick.l))pick.l=os[0]?.k||'';const z=!i.q,mx=z?99:os.find(o=>o.k===pick.l)?.max;pick.n=Math.min(Math.max(1,pick.n),mx||1);
  const m=msg&&msg.p===i.p?`<p role="status">${E(msg.t)}${msg.id?` <button class="lnk" data-undo="${E(msg.id)}">تراجع</button>`:''}</p>`:'';
- return`<div class="iss"><b>${z?'صرف من مكان تاني':'صرف من المخزن'}</b>${!CFG?'<p>الصرف لسه ما اتفعلش: قاعدة البيانات المشتركة مش متوصلة.</p>':!live?`<p>${dbOff?'مفيش اتصال بقاعدة البيانات. اتأكد من النت وافتح الصفحة تاني.':'بيوصّل بالمخزن…'}</p>`:`${z?`<p>رصيد المخزن صفر. لو القطعة موجودة في مكان تاني، اكتبه هنا.</p><div class="ln"><input data-f="x" class="keep iplace" type="text" maxlength="30" autocomplete="off" placeholder="مكان الصرف، زي REPAIRED" aria-label="مكان الصرف" value="${E(pick.x)}">${places().map(x=>`<button class="btn chip" data-place="${E(x)}"><bdi>${E(x)}</bdi></button>`).join('')}</div>`:''}${!z&&os.length>1?`<label class="fl inum">الرقم اللي هتصرفه<select id="iloc" aria-label="الرقم اللي هتصرفه">${os.map(o=>`<option value="${E(o.k)}" ${o.k===pick.l?'selected':''}>${E(o.n)} — ${E(o.bin||'مكانه مش متسجل')} (رصيده ${o.max})</option>`).join('')}</select></label>`:!z&&os[0]&&os[0].part!==i.p?`<p>هيتصرف من رقم <b><bdi dir="ltr">${E(os[0].n)}</bdi></b> من <b><bdi dir="ltr">${E(os[0].bin||'-')}</bdi></b></p>`:''}${whoFor(i)}<div class="ln"><div class="stp"><button data-st="1" aria-label="زوّد الكمية" ${pick.n>=mx?'disabled':''}>+</button><output aria-label="الكمية">${pick.n}</output><button data-st="-1" aria-label="قلل الكمية" ${pick.n<2?'disabled':''}>−</button></div><button class="btn p go" data-issue="${E(i.p)}" ${busy?'disabled':''}>${busy?'بيتسجل…':'صرف'}</button></div>`}${m}</div>`};
+ return`<div class="iss"><b>${z?'صرف من مكان تاني':'صرف من المخزن'}</b>${!CFG?'<p>الصرف لسه ما اتفعلش: قاعدة البيانات المشتركة مش متوصلة.</p>':!live&&!dbOff?`<p>بيوصّل بالمخزن…</p>`:`${!live?'<p>مفيش نت دلوقتي: الصرف هيتسجل على الجهاز ويتبعت للكل أول ما النت يرجع.</p>':''}${z?`<p>رصيد المخزن صفر. لو القطعة موجودة في مكان تاني، اكتبه هنا.</p><div class="ln"><input data-f="x" class="keep iplace" type="text" maxlength="30" autocomplete="off" placeholder="مكان الصرف، زي REPAIRED" aria-label="مكان الصرف" value="${E(pick.x)}">${places().map(x=>`<button class="btn chip" data-place="${E(x)}"><bdi>${E(x)}</bdi></button>`).join('')}</div>`:''}${!z&&os.length>1?`<label class="fl inum">الرقم اللي هتصرفه<select id="iloc" aria-label="الرقم اللي هتصرفه">${os.map(o=>`<option value="${E(o.k)}" ${o.k===pick.l?'selected':''}>${E(o.n)} — ${E(o.bin||'مكانه مش متسجل')} (رصيده ${o.max})</option>`).join('')}</select></label>`:!z&&os[0]&&os[0].part!==i.p?`<p>هيتصرف من رقم <b><bdi dir="ltr">${E(os[0].n)}</bdi></b> من <b><bdi dir="ltr">${E(os[0].bin||'-')}</bdi></b></p>`:''}${whoFor(i)}<div class="ln"><div class="stp"><button data-st="1" aria-label="زوّد الكمية" ${pick.n>=mx?'disabled':''}>+</button><output aria-label="الكمية">${pick.n}</output><button data-st="-1" aria-label="قلل الكمية" ${pick.n<2?'disabled':''}>−</button></div><button class="btn p go" data-issue="${E(i.p)}" ${busy?'disabled':''}>${busy?'بيتسجل…':'صرف'}</button></div>`}${m}</div>`};
 const altBox=i=>{const a=alts[i.p]||[];if(!live&&!a.length)return'';
  return`<div class="alt"><b>بارت نمبر تاني ومكانه</b><p class="hint">لو الرقم التاني متخزن في مكان تاني، اكتب مكانه. ولو الرقم متسجل بالفعل، اكتب المكان بس عشان يتحفظ عليه.</p>${a.length?`<ul>${a.map(x=>`<li><bdi dir="ltr">${E(x.n)}</bdi>${x.bin?` <span>مكانه <bdi dir="ltr">${E(x.bin)}</bdi></span>`:''}${live?`<button class="lnk" data-altdel="${E(x.id)}">${askDel===x.id?'متأكد؟ امسح':'امسح'}</button>`:''}</li>`).join('')}</ul>`:''}${live?`<div class="ln"><input data-f="a" class="keep ialt" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" dir="ltr" placeholder="اكتب الرقم التاني" aria-label="بارت نمبر تاني للصنف" value="${E(pick.a)}"><input data-f="ab" class="keep ialt" type="text" maxlength="15" autocomplete="off" autocapitalize="characters" dir="ltr" placeholder="مكانه، زي B12" aria-label="مكان الرقم التاني في المخزن" value="${E(pick.ab||'')}"><button class="btn p" data-altadd="${E(i.p)}" ${busy?'disabled':''}>حفظ</button></div>`:''}${amsg&&amsg.p===i.p?`<p role="status">${E(amsg.t)}</p>`:''}</div>`};
 const stampOf=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return isNaN(d)?['','']:[`${z(d.getDate())}/${z(d.getMonth()+1)}/${d.getFullYear()}`,`${z(d.getHours())}:${z(d.getMinutes())}`]};
@@ -243,7 +244,7 @@ function draw(){if(!D.length)return;tabs();const s=$('q').value.trim(),m=$('main
   m.innerHTML=`${askBar()}<h2><bdi dir="ltr">ORDERED</bdi></h2><p class="hint">كل طلب اتبعت على Smartsheet، بالكمية والتاريخ والوقت واسم اللي طلب.</p>${ords.length?`<div class="bar"><button class="btn" id="copyord">انسخ القايمة (${ords.length})</button></div><ul class="log">${ords.slice(0,shown).map(cell).join('')}</ul>${ords.length>shown?`<button class="btn more" id="more">اعرض الباقي (${ords.length-shown})</button>`:''}`:'<p class="empty">لسه مفيش طلبات متسجلة.</p>'}`}
  else if(view==='low')m.innerHTML=`<h2>رصيدهم أقل من المطلوب</h2><p class="hint">لسه فيهم رصيد، بس أقل من رقم MRQ المكتوب في الشيت.</p>${list(low())}`;
  else if(view==='one')m.innerHTML=`${last()}<h2>كل اللي رصيدهم 1</h2>${list(one())}`;
- else if(view==='log'){const L=logList(),cell=x=>`<li><strong>${x.qty}</strong><div><b><bdi dir="ltr">${E(x.part)}${sig2(x.part)}</bdi></b><span><bdi dir="ltr">${E(owner(x.part)?.n)}</bdi></span>${info[x.id]?`<span class="inf">ماكينة <bdi>${E(info[x.id].mc)}</bdi>، خط <bdi>${E(info[x.id].ln)}</bdi></span><span class="inf">صرفها <bdi>${E(info[x.id].by)}</bdi></span>`:''}<span>من <bdi>${E(locName(x))}</bdi></span><span><bdi dir="ltr">${back(x)?`${E(dmy(back(x)))}</bdi> <small>(اتسجل ${E(when(x.at))})</small>`:`${E(when(x.at))}</bdi>`}</span>${x.place?'<span class="tag l">من بره رصيد المخزن</span>':''}${cur(x)?'':'<span>من قبل آخر شيت</span>'}</div>${noWrite?'':`<button class="btn" data-undo="${E(x.id)}">${!cur(x)?(askDel===x.id?'متأكد؟ امسح':'امسح من السجل'):x.place?'تراجع':'تراجع ورجّعه للاستوك'}</button>`}</li>`;
+ else if(view==='log'){const L=logList(),cell=x=>`<li><strong>${x.qty}</strong><div><b><bdi dir="ltr">${E(x.part)}${sig2(x.part)}</bdi></b><span><bdi dir="ltr">${E(owner(x.part)?.n)}</bdi></span>${info[x.id]?`<span class="inf">ماكينة <bdi>${E(info[x.id].mc)}</bdi>، خط <bdi>${E(info[x.id].ln)}</bdi></span><span class="inf">صرفها <bdi>${E(info[x.id].by)}</bdi></span>`:''}<span>من <bdi>${E(locName(x))}</bdi></span><span><bdi dir="ltr">${back(x)?`${E(dmy(back(x)))}</bdi> <small>(اتسجل ${E(when(x.at))})</small>`:`${E(when(x.at))}</bdi>`}</span>${x.place?'<span class="tag l">من بره رصيد المخزن</span>':''}${cur(x)?'':'<span>من قبل آخر شيت</span>'}${x.out?'<span class="tag l">لسه ما اتبعتش (مفيش نت)</span>':''}</div>${noWrite?'':`<button class="btn" data-undo="${E(x.id)}">${!cur(x)?(askDel===x.id?'متأكد؟ امسح':'امسح من السجل'):x.place?'تراجع':'تراجع ورجّعه للاستوك'}</button>`}</li>`;
   m.innerHTML=`<h2>سجل الصرف</h2><p class="hint">السجل ثابت حتى لو الشيت اتغير، وكل عملية بتتمسح لوحدها بعد سنة من تاريخها.</p>${issues.length?`<div class="bar"><input data-f="lq" class="keep lq" type="search" autocomplete="off" placeholder="ابحث في السجل بالبارت نمبر" aria-label="ابحث في سجل الصرف" value="${E(lq)}"><button class="btn p" id="copylog">انسخ (${L.length})</button></div>${lq.trim()?`<p class="hint" role="status">${L.length} عملية، إجمالي ${L.reduce((t,x)=>t+x.qty,0)} قطعة</p>`:''}${L.length?`<ul class="log">${L.slice(0,shown).map(cell).join('')}</ul>${L.length>shown?`<button class="btn more" id="more">اعرض الباقي (${L.length-shown})</button>`:''}`:'<p class="empty">مفيش صرف بالرقم ده.</p>'}`:'<p class="empty">لسه مفيش صرف.</p>'}`}
  else if(view==='all')m.innerHTML=`<h2>كل الأصناف</h2><div class="bar"><button class="btn p" id="addo">+ إضافة عنصر</button>${brands(D)}</div>${list(D.filter(i=>!brand||i.b===brand))}`;
  else{const nz=need(),pr=zero().filter(i=>i.min>0&&!nz.includes(i)&&!ordered(i)),eq=zero().filter(i=>subs(i).length&&!nz.includes(i)&&!pr.includes(i));
@@ -254,7 +255,7 @@ function draw(){if(!D.length)return;tabs();const s=$('q').value.trim(),m=$('main
 function go(v){view=v;brand='';lq='';askDel='';shown=60;$('q').value='';try{history.replaceState(null,'','#'+v)}catch{}draw();scrollTo(0,0)}
 async function copy(t,n){try{await navigator.clipboard.writeText(t);toast(`اتنسخ ${n} صنف، الصقهم في إكسل`)}catch{toast('النسخ مش مسموح من هنا، افتح الأبلكيشن في المتصفح وجرّب تاني')}}
 const fail=e=>{if(/permission/i.test(e?.code||e))return'قاعدة البيانات رفضت التسجيل. راجع الـ Rules.';return e?.code==='slow'?'النت بطيء ولسه بيتسجل. استنى وما تكررش الصرف، ولما يتسجل الرصيد هيقل لوحده.':'الصرف ما اتسجلش والرصيد زي ما هو. جرّب تاني.'};
-const now=()=>new Date(db.time()).toISOString();
+const now=()=>new Date(db?db.time():Date.now()).toISOString();
 // ---- notifications: this device is told about issues made on other devices. They arrive while the page is alive (open or in the background);
 // what was missed while it was closed is announced the next time it opens or refreshes.
 const LS={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
@@ -278,6 +279,18 @@ const HOUR=36e5,born=Date.now();let act=Date.now();for(const e of ['pointerdown'
 const hourly=()=>{if(Date.now()-born<HOUR||Date.now()-act<3e5||busy||$('add').open||!navigator.onLine)return;location.reload()};
 setInterval(hourly,6e4);document.addEventListener('visibilitychange',()=>{if(!document.hidden)hourly()});
 // entries older than a year leave the log, judged by the server's clock. Those still lowering the balance stay until a new sheet replaces them.
+// ---- offline: the last copy of the shared data (issues, orders, items, pics) stays on the device; issues made with no connection wait in an outbox (spares-out) and are sent when it is back
+const SNAP='spares-data',snapPut=async(k,v)=>{try{await (await caches.open(SNAP)).put('snap/'+k,new Response(JSON.stringify(v)))}catch{}},snapGet=async k=>{try{const r=await (await caches.open(SNAP)).match('snap/'+k);return r?await r.json():null}catch{return null}};
+let OUT=[];try{OUT=JSON.parse(LS.get('spares-out')||'[]')}catch{}const saveOut=()=>LS.set('spares-out',JSON.stringify(OUT)),got={};
+const newId=()=>{try{if(window.firebase?.apps?.length)return firebase.database().ref('issues').push().key}catch{}return'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)};
+const withOut=a=>{for(const o of OUT){const [mc,ln,by]=o.inf.part.split('|');info[o.id]??={mc,ln,by,d:o.inf.at}}return[...a.filter(x=>!OUT.some(o=>o.id===x.id)),...OUT.map(o=>split({...o.x,id:o.id,out:1}))].sort((a,b)=>String(b.at).localeCompare(String(a.at)))};
+let flushing=false;async function flush(){if(!db||!live||flushing||!OUT.length)return;flushing=true;
+ for(const o of [...OUT]){try{await db.multi({['issues/'+o.id]:o.x,['orders/inf'+o.id]:o.inf})}catch(e){if(!/permission/i.test(e?.code||e))break}OUT=OUT.filter(y=>y.id!==o.id);saveOut();issues=issues.map(x=>x.id===o.id?{...x,out:0}:x)}
+ flushing=false;calc();refresh()}
+const setPics=a=>{PIC={};for(const x of a||[])if(x&&x.p&&x.img)PIC[x.p]=x.img;document.querySelectorAll('[data-ph]').forEach(x=>{const i=D.find(d=>d.p===x.dataset.ph);if(i)x.innerHTML=img(i)})};
+async function addPic(p,f){if(!f)return;if(!db||!live){toast('محتاج نت عشان الصورة تتحفظ للكل.');return}toast('بيتحفظ…');
+ try{const b=await shrink(f);await db.doc('pics/'+pk(p)).set({p,img:b,at:now(),by:(who||'').slice(0,30)});PIC[p]=b;toast('الصورة اتحفظت.');refresh()}catch(e){toast(e===0?'الصورة دي ما اتقريتش. جرّب صورة تانية.':/permission/i.test(e?.code||e)?'الصور لسه مش متفعلة في قاعدة البيانات. لازم الـ Rules تتحدّث.':'الصورة ما اتحفظتش. جرّب تاني.')}}
+async function delPic(p){if(!db||!live){toast('محتاج نت.');return}try{await db.doc('pics/'+pk(p)).delete();delete PIC[p];toast('الصورة اتمسحت.');refresh()}catch{toast('ما اتمسحتش. جرّب تاني.')}}
 let pruned=false;
 async function prune(){if(pruned||!live||!db.synced())return;pruned=true;const d=new Date(db.time());d.setFullYear(d.getFullYear()-1);
  const old=issues.filter(x=>!cur(x)&&Date.parse(x.at)<+d).slice(0,500);if(!old.length)return;
@@ -298,17 +311,22 @@ async function addAlt(p){const i=D.find(d=>d.p===p),n=pick.a.replace(/[|\s]+/g,'
  catch(e){amsg={p,t:e?.code==='slow'?'النت بطيء ولسه بيتحفظ. استنى شوية.':'الرقم ما اتحفظش. اتأكد من النت وجرّب تاني.'}}busy=false;refresh()}
 async function delAlt(id){if(askDel!==id){askDel=id;refresh();return}askDel='';if(busy)return;const p=Object.keys(alts).find(k=>alts[k].some(x=>x.id===id));if(!p)return;busy=true;
  try{const n=alts[p].find(x=>x.id===id).n;await db.doc('orders/'+id).delete();alts[p]=alts[p].filter(x=>x.id!==id);index();amsg={p,t:`اتمسح ${n}.`}}catch{amsg={p,t:'ما اتمسحش. جرّب تاني.'}}busy=false;refresh()}
-async function issue(p){const i=D.find(d=>d.p===p);if(busy||!live||noWrite||!i)return;const place=i.q?'':pick.x.replace(/[|\s]+/g,' ').trim();
+async function issue(p){const i=D.find(d=>d.p===p);if(busy||noWrite||!i)return;const place=i.q?'':pick.x.replace(/[|\s]+/g,' ').trim();
  if(!i.q&&!place){msg={p,t:'اكتب مكان الصرف الأول.'};refresh();document.querySelector(($('dlg').open?'#body':'#main')+' .iplace')?.focus();return}const op=opts(i).find(o=>o.k===pick.l);if(i.q&&!(op&&op.max>=pick.n))return;
  const c=v=>v.replace(/[|\s]+/g,' ').trim(),mc=c(pick.mc).slice(0,28),ln=c(pick.ln).slice(0,8),by=c(who).slice(0,20);let miss=!mc?['اكتب اسم الماكينة الأول.','[data-f=mc]']:!ln?['اكتب رقم الخط الأول.','[data-f=ln]']:!by?['اكتب اسم اللي بيصرف الأول.','[data-f=who]']:0;
  const dd=pick.d||today();if(!miss&&(!/^\d{4}-\d\d-\d\d$/.test(dd)||dd>today()||dd<ymd(Date.now()-365*864e5)))miss=['اختار تاريخ صرف صحيح، مش بعد النهارده ومش أقدم من سنة.','[data-f=d]'];
  if(miss){msg={p,t:miss[0]};refresh();document.querySelector(($('dlg').open?'#body ':'#main ')+miss[1])?.focus();return}
  try{localStorage.setItem('spares-who',by)}catch{}
  const x={part:place?p+'|'+place:op.part,loc:place?'s':op.loc,qty:pick.n,base:meta.id,at:now()};busy=true;msg=null;refresh();
- try{const ref=db.collection('issues').doc();own(ref.id);await db.multi({['issues/'+ref.id]:x,['orders/inf'+ref.id]:{part:[mc,ln,by].join('|'),at:dd===ymd(x.at)?x.at:dd}});info[ref.id]={mc,ln,by,d:dd===ymd(x.at)?x.at:dd};if(!issues.some(y=>y.id===ref.id))issues=[split({...x,id:ref.id}),...issues];calc();pick.n=1;pick.d='';
-  msg={p,id:ref.id,t:(dd!==ymd(x.at)?`بتاريخ ${dmy(dd)}: `:'')+(place?`اتصرف ${x.qty} من ${place} واتسجل في سجل الصرف. رصيد المخزن زي ما هو.`:`اتصرف ${x.qty} من ${locName(x)}. ${i.q===0?'الصنف خلص ونزل في NEED TO ORDER.':i.q===1?'فاضل قطعة واحدة بس.':`الرصيد دلوقتي ${i.q}.`}`)}}
- catch(e){msg={p,t:fail(e)}}busy=false;refresh()}
-async function undo(id){const x=issues.find(y=>y.id===id);if(busy||!x)return;if(!cur(x)&&askDel!==id){askDel=id;refresh();return}askDel='';busy=true;
+ const id=newId(),inf={part:[mc,ln,by].join('|'),at:dd===ymd(x.at)?x.at:dd};own(id);OUT.push({id,x,inf});saveOut();info[id]={mc,ln,by,d:inf.at};issues=withOut(issues);calc();let sent=false;
+ if(db&&live)try{await db.multi({['issues/'+id]:x,['orders/inf'+id]:inf});sent=true;OUT=OUT.filter(o=>o.id!==id);saveOut();issues=issues.map(y=>y.id===id?{...y,out:0}:y)}
+  catch(e){if(/permission/i.test(e?.code||e)){OUT=OUT.filter(o=>o.id!==id);saveOut();issues=issues.filter(y=>y.id!==id);calc();msg={p,t:fail(e)};busy=false;refresh();return}}
+ calc();pick.n=1;pick.d='';
+ msg={p,id,t:(dd!==ymd(x.at)?`بتاريخ ${dmy(dd)}: `:'')+(place?`اتصرف ${x.qty} من ${place} واتسجل في سجل الصرف. رصيد المخزن زي ما هو.`:`اتصرف ${x.qty} من ${locName(x)}. ${i.q===0?'الصنف خلص ونزل في NEED TO ORDER.':i.q===1?'فاضل قطعة واحدة بس.':`الرصيد دلوقتي ${i.q}.`}`)+(sent?'':' مفيش نت دلوقتي: الصرف متسجل على الجهاز وهيتبعت للكل أول ما النت يرجع، ما تكررهوش.')};
+ busy=false;refresh()}
+async function undo(id){const x=issues.find(y=>y.id===id);if(busy||!x)return;
+ if(OUT.some(o=>o.id===id)&&!flushing){OUT=OUT.filter(o=>o.id!==id);saveOut();issues=issues.filter(y=>y.id!==id);calc();msg={p:owner(x.part)?.p||x.part,t:`اتلغى الصرف. رجّعنا ${x.qty} للاستوك.`};toast(msg.t);refresh();return}
+ if(!db||!live){toast('محتاج نت عشان التراجع يتسجل عند الكل.');return}if(!cur(x)&&askDel!==id){askDel=id;refresh();return}askDel='';busy=true;
  try{await db.multi({['issues/'+id]:null,['orders/inf'+id]:null});issues=issues.filter(y=>y.id!==id);calc();msg={p:msg&&msg.id===id?msg.p:owner(x.part)?.p||x.part,t:!cur(x)?`اتمسحت العملية من السجل. الرصيد زي ما هو.`:x.place?`اتلغى صرف ${x.qty} من ${x.place}. رصيد المخزن زي ما هو.`:`رجّعنا ${x.qty} للاستوك. رصيد ${x.part} دلوقتي ${D.find(i=>i.p===x.part)?.q}.`};toast(msg.t)}catch(e){const t=fail(e)||'التراجع ما اتسجلش.';msg={p:x.part,t,id};toast('ما اتراجعش. جرّب تاني.')}busy=false;refresh()}
 // ---- items added by users
 const mk=i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,q:i.q},self:i.q,np:norm(i.p),ids0:[i.p,i.sig||'',i.alt,i.mat,...(i.ln||[]).map(x=>x.n),...i.t.split('|')].map(norm).filter(Boolean),h0:norm([i.p,i.sig||'',i.alt,i.mat,...(i.ln||[]).map(x=>x.n),i.t,i.n,i.b,...i.sub].join(' '))});
@@ -344,16 +362,16 @@ document.addEventListener('click',async e=>{const o=e.target.closest('a[data-ord
  else if(b.id==='addo')openAdd();else if(b.dataset.itemdel)delItem(b.dataset.itemdel);else if(b.dataset.sent)sent(b.dataset.sent);else if(b.dataset.nosend){delete pend[b.dataset.nosend];savePend();omsg=null;refresh()}else if(b.dataset.delord)delOrd(b.dataset.delord)
  else if(b.dataset.altadd)addAlt(b.dataset.altadd);else if(b.dataset.altdel)delAlt(b.dataset.altdel)
  else if(b.dataset.place){pick.x=b.dataset.place;msg=null;refresh()}
- else if(b.dataset.issue)issue(b.dataset.issue);else if(b.dataset.undo)undo(b.dataset.undo)
+ else if(b.dataset.picdel)delPic(b.dataset.picdel);else if(b.dataset.issue)issue(b.dataset.issue);else if(b.dataset.undo)undo(b.dataset.undo)
  else if(b.id==='copyord')copy('Part No.\tDescription\tQty\tOrdered by\tDate\tTime\n'+ords.map(x=>[x.part,D.find(i=>i.p===x.part)?.n,x.qty,x.by,...stampOf(x.at)].join('\t')).join('\n'),ords.length)
  else if(b.id==='copylog')copy('Part No.\tDescription\tQty issued\tFrom\tFrom stock\tMachine\tLine\tIssued by\tDate\tTime\tSince last sheet\n'+logList().map(x=>[x.part,owner(x.part)?.n,x.qty,locName(x),x.place?'No':'Yes',info[x.id]?.mc,info[x.id]?.ln,info[x.id]?.by,...(back(x)?[dmy(back(x)),'']:stampOf(x.at)),cur(x)?'Yes':'No'].join('\t')).join('\n'),logList().length)
  else if(b.dataset.p){msg=amsg=omsg=null;askDel='';pick.p='';opener=b.dataset.p;$('body').innerHTML=detail(D.find(i=>i.p===opener));if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0}
  else if(b.id==='close')$('dlg').close();else if(b.id==='more'){shown=1e4;draw()}
  else if(b.id==='copy'){const a=need();copy('Part No.\tDescription\tType / Order No.\tBrand\tMRQ\tSIG No.\tOther Part No.\n'+a.map(i=>[i.p,i.n,i.t,i.b,i.min||'',i.sig||'',(alts[i.p]||[]).map(x=>x.n+(x.bin?' ('+x.bin+')':'')).join(' / ')].join('\t')).join('\n'),a.length)}});
 let inst=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;$('inst').hidden=false});$('inst').onclick=async()=>{inst?.prompt();await inst?.userChoice;$('inst').hidden=true};
-ntfBtn();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+ntfBtn();if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl&&!busy&&!$('dlg').open&&!$('add').open){rl=true;location.reload()}});navigator.serviceWorker.register('sw.js').then(g=>g.update()).catch(()=>{})}
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
-document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.f==='d'){pick.d=t.value;return}if(t.id==='iloc'){pick.l=t.value;pick.n=1;refresh();return}
+document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.pic){addPic(t.dataset.pic,t.files?.[0]);t.value='';return}if(t.dataset.f==='d'){pick.d=t.value;return}if(t.id==='iloc'){pick.l=t.value;pick.n=1;refresh();return}
  if(t.id==='brand'){brand=t.value;draw()}
 });
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.f==='lq'){lq=t.value;shown=60;askDel='';refresh();return}if(t.dataset.f==='who')who=t.value;else if(t.dataset.f)pick[t.dataset.f]=t.value});
@@ -362,7 +380,7 @@ $('q').addEventListener('input',()=>{msg=amsg=omsg=null;askDel='';shown=60;draw(
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['home','need','ordered','low','all','one','log'].includes(v)&&v!==view)go(v)});
 const start=s=>{if(s?.q)$('q').value=s.q;const v=s?.view||location.hash.slice(1);if(['home','need','ordered','low','all','one','log'].includes(v))view=v;draw()};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
-const stamp=()=>{$('upd').textContent='آخر شيت: '+fmt(meta.updated)+' · اتحدّث '+stampOf(born)[1]+(CFG&&dbOff?' (من غير خصم الصرف)':'')};
+const stamp=()=>{$('upd').textContent='آخر شيت: '+fmt(meta.updated)+' · اتحدّث '+stampOf(born)[1]+(CFG&&dbOff?' · من غير نت، آخر نسخة على الجهاز'+(OUT.length?` · ${OUT.length} صرف مستني النت`:''):'')};
 const script=u=>new Promise((y,n)=>{const x=document.createElement('script');x.src=u;x.onload=y;x.onerror=n;document.head.append(x)});
 // Firebase behind the small interface the page uses: collection().where().onSnapshot, doc().set/delete, onLink
 async function openDb(){const U='https://www.gstatic.com/firebasejs/10.12.2/firebase-';await script(U+'app-compat.js');await script(U+'database-compat.js');
@@ -384,11 +402,16 @@ let ready;const loadedP=new Promise(r=>ready=r);
  try{P=Object.fromEntries(await (await fetch('photos.json')).json())}catch{}
  photosReady=true;document.querySelectorAll('[data-ph]').forEach(x=>{x.innerHTML=img(D.find(i=>i.p===x.dataset.ph))});
 })();
+// start from the copy kept on the device, so balances and the log work with no connection
+(async()=>{await loadedP;const [is,od,it,pc]=await Promise.all(['issues','orders','items','pics'].map(snapGet));
+ if(od&&!got.orders)readAlts(od.map(([id,v])=>({id,data:()=>v})));if(it&&!got.items)setItems(it);if(pc&&!got.pics)setPics(pc);
+ if(!got.issues){issues=withOut((is||[]).map(split).filter(x=>Number.isInteger(x.qty)&&x.qty>0));calc()}stamp();if(!busy)refresh()})();
 (async()=>{const d=await (CFG?openDb():Promise.resolve(null)).catch(()=>null);await loadedP;const off=()=>{dbOff=true;live=false;stamp();refresh()};if(!d){off();return}
- d.onLink(on=>{dbOff=!on;if(!on)live=false;stamp();refresh()});
- d.collection('orders').onSnapshot(s=>{db=d;readAlts(s.docs);if(!busy)refresh()},()=>{});
- d.collection('items').onSnapshot(s=>{itemsOff=false;setItems(s.docs.map(x=>({...x.data(),id:x.id})));if(opener&&!D.some(i=>i.p===opener)){$('dlg').close();opener=null}if(!busy)refresh()},()=>{itemsOff=true});
- d.collection('issues').onSnapshot(s=>{db=d;if(!s.metadata.fromCache){live=true;dbOff=false;stamp()}
-  issues=s.docs.map(x=>split({...x.data(),id:x.id})).filter(x=>Number.isInteger(x.qty)&&x.qty>0).sort((a,b)=>String(b.at).localeCompare(String(a.at)));calc();if(!busy)refresh();prune();if(!s.metadata.fromCache)tell()},off)})();
+ d.onLink(on=>{dbOff=!on;if(!on)live=false;else flush();stamp();refresh()});
+ d.collection('orders').onSnapshot(s=>{db=d;got.orders=1;readAlts(s.docs);snapPut('orders',s.docs.map(x=>[x.id,x.data()]));if(!busy)refresh()},()=>{});
+ d.collection('items').onSnapshot(s=>{itemsOff=false;got.items=1;const a=s.docs.map(x=>({...x.data(),id:x.id}));setItems(a);snapPut('items',a);if(opener&&!D.some(i=>i.p===opener)){$('dlg').close();opener=null}if(!busy)refresh()},()=>{itemsOff=true});
+ d.collection('pics').onSnapshot(s=>{got.pics=1;const a=s.docs.map(x=>x.data());setPics(a);snapPut('pics',a);if(!busy)refresh()},()=>{});
+ d.collection('issues').onSnapshot(s=>{db=d;got.issues=1;if(!s.metadata.fromCache){live=true;dbOff=false;stamp()}
+  const raw=s.docs.map(x=>({...x.data(),id:x.id}));snapPut('issues',raw);issues=withOut(raw.map(split).filter(x=>Number.isInteger(x.qty)&&x.qty>0));flush();calc();if(!busy)refresh();prune();if(!s.metadata.fromCache)tell()},off)})();
 }
 </script></body></html>

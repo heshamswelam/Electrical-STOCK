@@ -76,6 +76,28 @@
           ".validate": false
         }
       }
+    },
+    "pics": {
+      ".read": true,
+      "$id": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['p', 'img', 'at'])",
+        "p": {
+          ".validate": "newData.isString() && newData.val().length < 41 && newData.val().length > 0"
+        },
+        "img": {
+          ".validate": "newData.isString() && newData.val().length < 70000"
+        },
+        "at": {
+          ".validate": "newData.isString() && newData.val().length < 40"
+        },
+        "by": {
+          ".validate": "newData.isString() && newData.val().length < 31"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }
