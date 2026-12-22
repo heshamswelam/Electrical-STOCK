@@ -1,0 +1,28 @@
+name: SAM comments
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sam
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/sam_sync.py
+        env:
+          SMARTSHEET_TOKEN: ${{ secrets.SMARTSHEET_TOKEN }}
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- sam.json; then exit 0; fi
+          git config user.name "sam-bot"
+          git config user.email "sam-bot@users.noreply.github.com"
+          git add sam.json
+          git commit -m "SAM comments update"
+          git pull --rebase origin main
+          git push origin HEAD:main
