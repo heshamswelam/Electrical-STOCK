@@ -1,4 +1,4 @@
-const P='electrical-',C=P+'v52',X=P+'ext';
+const P='electrical-',C=P+'v53',X=P+'ext';
 const SHELL=['./','index.html','config.js','stock.json','photos.json','manifest.webmanifest','icons/icon-192.png'];
 // outside files the page needs to start with no connection: Firebase scripts and the font
 const EXT=['www.gstatic.com','fonts.googleapis.com','fonts.gstatic.com'];
