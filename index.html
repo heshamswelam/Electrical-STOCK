@@ -249,7 +249,7 @@ const place=i=>{const l=loc(i);return l.length?l.map(x=>x[0]).join(' + '):i.bin}
 const one=()=>D.filter(i=>i.q===1);
 const cls=i=>i.q===0?(i.rq?'l':'z'):i.q<i.min?'l':'';
 const gq=i=>'https://www.google.com/search?udm=2&q='+encodeURIComponent(i.b+' '+(i.t.split('|')[0].trim()||i.n));
-const row=(i,o,f)=>`<li><button class="row" data-p="${E(i.p)}"><span class="th" data-ph="${E(i.p)}">${img(i)}</span><span><b><bdi dir="ltr">${E(pn(i))}</bdi></b>${two(i)?`<b class="sg"><bdi dir="ltr">${E(i.sig)}</bdi></b>`:''}<span class="nm"><bdi dir="ltr">${E(i.n)}</bdi></span>${pend[i.p]?'<span class="tag l">مستني تأكيد Submit</span>':''}${ordered(i)?`<span class="tag ok">اتطلب يوم <bdi dir="ltr">${stampOf(ordered(i).at)[0]}</bdi></span>`:''}${
+const row=(i,o,f)=>`<li><button class="row" data-p="${E(i.p)}"><span class="th" data-ph="${E(i.p)}">${img(i)}</span><span><b><bdi dir="ltr">${E(pn(i))}</bdi></b>${two(i)?`<b class="sg"><bdi dir="ltr">${E(i.sig)}</bdi></b>`:''}<span class="nm"><bdi dir="ltr">${E(i.n)}</bdi></span>${i.out?'<span class="tag l">مستني النت عشان يتبعت للكل</span>':''}${pend[i.p]?'<span class="tag l">مستني تأكيد Submit</span>':''}${ordered(i)?`<span class="tag ok">اتطلب يوم <bdi dir="ltr">${stampOf(ordered(i).at)[0]}</bdi></span>`:''}${
  i.q===0?(i.rq?`<span class="tag l">خلصان، بس ليه ${i.rq} في RFI</span>`:'')+(subs(i).length?`<span class="tag ok">${subs(i).length>1?`فيه ${subs(i).length} بدائل في المخزن`:`فيه بديل رصيده ${subs(i)[0].i.q}`}</span>`:i.min>0?`<span class="tag z">المطلوب ${i.min}</span>`:i.first?'<span>مش موجود في شيت المخزن</span>':place(i)?`<span>مكانه <bdi dir="ltr">${E(place(i))}</bdi></span>`:''):i.q<i.min?`<span class="tag l">المطلوب ${i.min}</span>`:place(i)||nums(i).some(x=>!x.main&&x.bin)?`<span>مكانه <bdi dir="ltr">${E([place(i)||'-',...nums(i).filter(x=>!x.main&&x.bin).map(x=>x.bin)].join(' / '))}</bdi></span>`:''}</span><span class="qty ${cls(i)}">${i.q}</span></button>${
  o?`<button class="btn p" data-p="${E(i.p)}" aria-label="اطلب ${E(i.p)}">اطلب</button>`:''}${f?`<button class="btn p" data-p="${E(i.p)}" aria-label="صرف ${E(i.p)}">صرف</button>`:''}</li>`;
 // alternatives for an item that ran out (sb in stock.json: p = part no., w = the difference, c = must be checked first); only those in stock now
@@ -405,10 +405,13 @@ setInterval(hourly,6e4);document.addEventListener('visibilitychange',()=>{if(!do
 const SNAP='spares-data',snapPut=async(k,v)=>{try{await (await caches.open(SNAP)).put('snap/'+k,new Response(JSON.stringify(v)))}catch{}},snapGet=async k=>{try{const r=await (await caches.open(SNAP)).match('snap/'+k);return r?await r.json():null}catch{return null}};
 let OUT=[];try{OUT=JSON.parse(LS.get('spares-out')||'[]')}catch{}const saveOut=()=>LS.set('spares-out',JSON.stringify(OUT)),got={};
 const newId=()=>{try{if(window.firebase?.apps?.length)return firebase.database().ref('issues').push().key}catch{}return'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)};
-const withOut=a=>{for(const o of OUT){const [mc,ln,by]=o.inf.part.split('|');info[o.id]??={mc,ln,by,d:o.inf.at}}return[...a.filter(x=>!OUT.some(o=>o.id===x.id)),...OUT.map(o=>split({...o.x,id:o.id,out:1}))].sort((a,b)=>String(b.at).localeCompare(String(a.at)))};
-let flushing=false;async function flush(){if(!db||!live||flushing||!OUT.length)return;flushing=true;
- for(const o of [...OUT]){try{await db.multi({['issues/'+o.id]:o.x,['orders/inf'+o.id]:o.inf})}catch(e){if(!/permission/i.test(e?.code||e))break}OUT=OUT.filter(y=>y.id!==o.id);saveOut();issues=issues.map(x=>x.id===o.id?{...x,out:0}:x)}
- flushing=false;calc();refresh()}
+const withOut=a=>{for(const o of OUT){if(o.item)continue;const [mc,ln,by]=o.inf.part.split('|');info[o.id]??={mc,ln,by,d:o.inf.at}}return[...a.filter(x=>!OUT.some(o=>o.id===x.id)),...OUT.map(o=>split({...o.x,id:o.id,out:1}))].sort((a,b)=>String(b.at).localeCompare(String(a.at)))};
+// outbox: issues and new items saved with no connection (or on a slow one) go out as soon as the database answers again.
+// A write that already arrived is refused by the rules (no overwrite), which also clears it here, so retrying never doubles anything.
+let flushing=false;async function flush(){if(!db||!(live||db.synced?.())||flushing||!OUT.length)return;flushing=true;let n=0;
+ for(const o of [...OUT]){try{await db.multi(o.item?{['items/'+o.id]:o.item}:{['issues/'+o.id]:o.x,['orders/inf'+o.id]:o.inf})}catch(e){if(!/permission/i.test(e?.code||e))break}OUT=OUT.filter(y=>y.id!==o.id);saveOut();n++;if(o.item)D=D.map(i=>i.u===o.id?{...i,out:0}:i);else issues=issues.map(x=>x.id===o.id?{...x,out:0}:x)}
+ flushing=false;calc();refresh();if(n&&!OUT.length)toast('اللي اتسجل من غير نت اتبعت للكل.')}
+setInterval(flush,20000);addEventListener('online',()=>{if(!db&&CFG)location.reload();else setTimeout(flush,1500)});document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()});
 const setPics=a=>{PIC={};for(const x of a||[])if(x&&x.p&&x.img)PIC[x.p]=x.img;document.querySelectorAll('[data-ph]').forEach(x=>{const i=D.find(d=>d.p===x.dataset.ph);if(i)x.innerHTML=img(i)})};
 async function addPic(p,f){if(!f)return;if(!db||!live){toast('محتاج نت عشان الصورة تتحفظ للكل.');return}toast('بيتحفظ…');
  try{const b=await shrink(f);await db.doc('pics/'+pk(p)).set({p,img:b,at:now(),by:(who||'').slice(0,30)});PIC[p]=b;toast('الصورة اتحفظت.');refresh()}catch(e){toast(e===0?'الصورة دي ما اتقريتش. جرّب صورة تانية.':/permission/i.test(e?.code||e)?'الصور لسه مش متفعلة في قاعدة البيانات. لازم الـ Rules تتحدّث.':'الصورة ما اتحفظتش. جرّب تاني.')}}
@@ -473,9 +476,9 @@ async function undo(id){const x=issues.find(y=>y.id===id);if(busy||!x)return;
  try{await db.multi({['issues/'+id]:null,['orders/inf'+id]:null});issues=issues.filter(y=>y.id!==id);calc();msg={p:msg&&msg.id===id?msg.p:owner(x.part)?.p||x.part,t:!cur(x)?`اتمسحت العملية من السجل. الرصيد زي ما هو.`:x.place?`اتلغى صرف ${x.qty} من ${placeName(x.place)}. رصيد المخزن زي ما هو.`:`رجّعنا ${x.qty} للاستوك. رصيد ${x.part} دلوقتي ${D.find(i=>i.p===x.part)?.q}.`};toast(msg.t)}catch(e){const t=fail(e)||'التراجع ما اتسجلش.';msg={p:x.part,t,id};toast('ما اتراجعش. جرّب تاني.')}busy=false;refresh()}
 // ---- items added by users
 const mk=i=>({...i,raw:{s:i.s,rfi:i.rfi,s2:i.s2,q:i.q},self:i.q,bin0:i.bin,np:norm(i.p),ids0:[i.p,i.sig||'',i.alt,i.mat,...(i.ln||[]).map(x=>x.n),...i.t.split('|')].map(norm).filter(Boolean),h0:norm([i.p,i.sig||'',i.alt,i.mat,...(i.ln||[]).map(x=>x.n),i.t,i.n,i.b,i.xs||'',...i.sub].join(' '))});
-function setItems(a){const base=D.filter(i=>!i.u),has=new Set(base.flatMap(i=>i.ids0));added={};const mineI=[];
+function setItems(a){{const ids=new Set((a||[]).map(x=>x.id));a=[...(a||[]),...OUT.filter(o=>o.item&&!ids.has(o.id)).map(o=>({...o.item,id:o.id,out:1}))]}const base=D.filter(i=>!i.u),has=new Set(base.flatMap(i=>i.ids0));added={};const mineI=[];
  for(const x of a.sort((x,y)=>String(y.at).localeCompare(String(x.at)))){const n=norm(x.p||'');if(!n||!x.n||!Number.isInteger(x.q)||has.has(n))continue;has.add(n);added[x.p]=String(x.at);
-  mineI.push(mk({p:String(x.p),n:String(x.n),t:'',b:'',m:'',bin:String(x.bin||''),q:x.q,s:x.q,rfi:0,s2:0,min:0,alt:'',mat:'',sub:[],first:0,note:'مضاف من التطبيق يوم '+stampOf(x.at)[0]+(x.by?'، أضافه '+x.by:''),u:x.id,ph:0,img:/^[A-Za-z0-9+/=]+$/.test(x.img||'')?x.img:''}))}
+  mineI.push(Object.assign(mk({p:String(x.p),n:String(x.n),t:'',b:'',m:'',bin:String(x.bin||''),q:x.q,s:x.q,rfi:0,s2:0,min:0,alt:'',mat:'',sub:[],first:0,note:'مضاف من التطبيق يوم '+stampOf(x.at)[0]+(x.by?'، أضافه '+x.by:''),u:x.id,ph:0,img:/^[A-Za-z0-9+/=]+$/.test(x.img||'')?x.img:''}),{out:x.out?1:0}))}
  D=[...mineI,...base];applyBins();index();calc()}
 // the picture is shrunk on the phone before it is stored
 const shrink=f=>new Promise((y,n)=>{const u=URL.createObjectURL(f),m=new Image();m.onerror=()=>{URL.revokeObjectURL(u);n(0)};m.onload=()=>{const c=document.createElement('canvas');let k=Math.min(1,520/Math.max(m.width,m.height)),o='';
@@ -489,11 +492,13 @@ $('addf').img.onchange=e=>{const f=e.target.files[0];if(!f)return;$('addp').text
 $('addf').onsubmit=async e=>{e.preventDefault();if(busy)return;const f=e.target,c=v=>v.replace(/[|\s]+/g,' ').trim(),n=c(f.n.value),p=c(f.p.value),b=c(f.bin.value),qs=f.q.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim(),bad=(t,x)=>{addErr(t);x?.focus()};
  if(!n)return bad('اكتب اسم العنصر.',f.n);if(!norm(p))return bad('اكتب البارت نمبر.',f.p);if(!/^\d{1,6}$/.test(qs)||+qs>1e5)return bad('اكتب الرصيد رقم صحيح، زي 5.',f.q);
  const o=D.find(d=>d.ids.includes(norm(p)));if(o)return bad(`البارت نمبر ده موجود بالفعل: ${o.n}.`,f.p);
- if(!live)return bad('مفيش اتصال بقاعدة البيانات. اتأكد من النت.');
+ if(!CFG)return bad('مفيش اتصال بقاعدة البيانات. اتأكد من النت.');
  busy=true;$('adds').disabled=true;$('adds').textContent='بيتسجل…';addErr('');
- try{await picJob;const id=db.collection('items').doc().id,x={p,n,q:+qs,at:now()};if(b)x.bin=b;if(who.trim())x.by=c(who).slice(0,30);if(pic)x.img=pic;
-  await db.doc('items/'+id).set(x);if(!D.some(d=>d.u===id))setItems([...D.filter(i=>i.u).map(i=>({id:i.u,p:i.p,n:i.n,q:i.raw.q,bin:i.bin0??i.bin,at:added[i.p],img:i.img})),{...x,id}]);
-  busy=false;$('add').close();view='all';$('q').value=p;draw();scrollTo(0,0);toast('العنصر اتضاف للاستوك.')}
+ try{await picJob;const id=newId(),x={p,n,q:+qs,at:now()};if(b)x.bin=b;if(who.trim())x.by=c(who).slice(0,30);if(pic)x.img=pic;
+  OUT.push({id,item:x});try{saveOut()}catch{if(x.img){delete x.img;saveOut()}}
+  setItems(D.filter(i=>i.u&&!i.out).map(i=>({id:i.u,p:i.p,n:i.n,q:i.raw.q,bin:i.bin0??i.bin,at:added[i.p],img:i.img,by:i.by})));
+  let sent=false;if(db&&(live||db.synced?.()))try{await db.multi({['items/'+id]:x});sent=true;OUT=OUT.filter(o=>o.id!==id);saveOut();D=D.map(i=>i.u===id?{...i,out:0}:i)}catch(e){if(/permission/i.test(e?.code||e)){OUT=OUT.filter(o=>o.id!==id);saveOut();setItems(D.filter(i=>i.u&&i.u!==id).map(i=>({id:i.u,p:i.p,n:i.n,q:i.raw.q,bin:i.bin0??i.bin,at:added[i.p],img:i.img,by:i.by})));throw e}}
+  busy=false;$('add').close();view='all';$('q').value=p;draw();scrollTo(0,0);toast(sent?'العنصر اتضاف للاستوك.':'العنصر اتسجل على الجهاز، وهيتبعت للكل أول ما النت يرجع.')}
  catch(e){addErr(/permission/i.test(e?.code||e)?OFFMSG:e?.code==='slow'?'النت بطيء ولسه بيتسجل. استنى شوية قبل ما تدوس تاني.':'العنصر ما اتسجلش. جرّب تاني.')}
  busy=false;$('adds').disabled=false;$('adds').textContent='ضيف'};
 async function delItem(id){if(busy||!live)return;if(askDel!==id){askDel=id;refresh();return}askDel='';busy=true;
