@@ -1,4 +1,4 @@
-const P='electrical-',C=P+'v55',X=P+'ext';
+const P='electrical-',C=P+'v56',X=P+'ext';
 const SHELL=['./','index.html','config.js','stock.json','photos.json','manifest.webmanifest','icons/icon-192.png'];
 // outside files the page needs to start with no connection: Firebase scripts and the font
 const EXT=['www.gstatic.com','fonts.googleapis.com','fonts.gstatic.com'];
@@ -9,7 +9,7 @@ self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.a
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;const u=new URL(e.request.url);
   // Smartsheet orders: from the network when there is one, else the last copy
-  if(u.origin===location.origin&&u.pathname.endsWith('/sam.json')){e.respondWith(caches.open(C).then(async c=>{try{const r=await fetch(e.request,{cache:'no-store'});if(r.ok)c.put('sam.json',r.clone());return r}catch{return await c.match('sam.json')||Response.error()}}));return}
+  if(u.origin===location.origin&&/\/(sam|last)\.json$/.test(u.pathname)){const f=u.pathname.split('/').pop();e.respondWith(caches.open(C).then(async c=>{try{const r=await fetch(e.request,{cache:'no-store'});if(r.ok)c.put(f,r.clone());return r}catch{return await c.match(f)||Response.error()}}));return}
   if(u.origin===location.origin)e.respondWith(caches.open(C).then(async c=>{
     const hit=await c.match(e.request,{ignoreSearch:true})||(e.request.mode==='navigate'?await c.match('index.html'):null);if(hit)return hit;
     const r=await fetch(e.request);if(r.ok)c.put(e.request,r.clone());return r}));
