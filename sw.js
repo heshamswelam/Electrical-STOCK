@@ -1,7 +1,7 @@
-const P='electrical-',C=P+'v57',X=P+'ext';
+const P='electrical-',C=P+'v58',X=P+'ext';
 const SHELL=['./','index.html','config.js','stock.json','photos.json','manifest.webmanifest','icons/icon-192.png'];
 // outside files the page needs to start with no connection: Firebase scripts and the font
-const EXT=['www.gstatic.com','fonts.googleapis.com','fonts.gstatic.com'];
+const EXT=['www.gstatic.com','fonts.googleapis.com','fonts.gstatic.com','cdn.jsdelivr.net','storage.googleapis.com','tfhub.dev','www.kaggle.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))));self.skipWaiting()});
 // only this app's own caches: the motors app shares the same origin
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith(P)&&x!==C&&x!==X).map(x=>caches.delete(x)))));self.clients.claim()});

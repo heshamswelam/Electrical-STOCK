@@ -37,10 +37,11 @@ h1{font-size:22px;line-height:1.25;margin:0;flex:1}h1 small{display:block;font-s
 #bell b{position:absolute;top:-7px;inset-inline-start:-7px;background:#c8102e;color:#fff;border:2px solid #fff;border-radius:99px;font-size:14px;line-height:1;padding:4px 7px}
 @media(max-width:420px){h1{font-size:18px}h1 small{font-size:13px}.top{gap:10px}}
 .find{position:relative;margin-top:16px}
-#q{width:100%;height:60px;border:0;border-radius:12px;background:#fff;color:#0c1224;font-size:20px;padding:0 52px 0 56px;text-align:start}
+#q{width:100%;height:60px;border:0;border-radius:12px;background:#fff;color:#0c1224;font-size:20px;padding:0 100px 0 56px;text-align:start}
 #q::placeholder{color:#5b6580;font-size:17px}
 .find svg{position:absolute;inset-inline-start:16px;top:18px;width:24px;color:#1240e0}
-#clr{position:absolute;inset-inline-end:6px;top:8px;width:44px;height:44px;border:0;background:none;color:#0c1224;font-size:26px;line-height:1}
+#camq{position:absolute;inset-inline-end:6px;top:8px;width:44px;height:44px;border:0;background:none;color:#1240e0;padding:8px}#camq svg{position:static;width:28px;height:28px}
+#clr{position:absolute;inset-inline-end:50px;top:8px;width:44px;height:44px;border:0;background:none;color:#0c1224;font-size:26px;line-height:1}
 nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
 nav .in{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding-inline:8px}
 nav button{display:grid;justify-items:center;align-content:start;gap:2px;min-height:78px;border:0;border-bottom:4px solid transparent;background:none;padding:10px 2px 6px;font-weight:500;font-size:14px;line-height:1.25}
@@ -51,7 +52,7 @@ nav button[aria-pressed=true]{border-color:var(--link);color:var(--link);font-we
  <div class="top"><h1><bdi dir="ltr">Electrical Stock</bdi><span class="yr">2027</span><small id="upd">&nbsp;</small></h1>
  <button id="apps" aria-label="الأقسام"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></button><button id="bell" aria-label="قايمة NEED TO ORDER"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8"/><path d="M10 21h4"/></svg><b id="bn"></b></button></div>
  <div class="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.5-4.5"/></svg>
- <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="اكتب البارت نمبر أو رقم SIG" aria-label="بحث بالبارت نمبر أو الكود أو الاسم"><button id="clr" aria-label="مسح البحث" hidden>×</button></div>
+ <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="اكتب البارت نمبر أو رقم SIG" aria-label="بحث بالبارت نمبر أو الكود أو الاسم"><button id="clr" aria-label="مسح البحث" hidden>×</button><button id="camq" aria-label="ابحث بصورة القطعة" title="ابحث بصورة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><input id="camf" type="file" accept="image/*" hidden></div>
 </div></header>
 <nav><div class="in" id="tabs"></div></nav>
 <style>
@@ -83,7 +84,8 @@ ul.list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:re
 .item{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
 .pic{margin:0}.pic div{background:#fff;border:1px solid var(--line);border-radius:14px;aspect-ratio:4/3;display:grid;place-items:center;overflow:hidden;color:#535c74}
 .pic div{position:relative}.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:10px}#q::-webkit-search-cancel-button{display:none}.pic figcaption{font-size:14px;color:var(--mut);margin-top:6px}
-.pic a{color:var(--link);display:inline-block;padding-block:8px}.alt .iaq{max-width:90px}.edb{margin:0 0 12px}.edb.on{padding:10px 12px;border:1px solid var(--line);border-radius:12px;display:grid;gap:8px}.edb .fl input{display:block;width:100%;height:44px;font-size:17px;margin-top:2px}.lnk.opn{padding:0;text-align:start}.lnk.opn b{text-decoration:underline;color:var(--link)}.recent{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}.recent>span{font-weight:700;margin-inline-end:4px}.sam{display:block;margin-top:4px;padding:6px 8px;background:#F4F6FB;border-radius:8px;font-size:.9em;line-height:1.5}.samh{margin-top:24px}.alert.ann{background:#E8EEFF;border-color:#1F3FBF}.alert.ann p{flex:1}.binb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}.binb>span:first-child{flex:1 1 100%}.binb .ln{display:flex;gap:8px;flex:1 1 100%}.binb input{flex:1;min-width:0;height:44px;font-size:17px}.phx{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}.phx .btn{cursor:pointer}
+.pic a{color:var(--link);display:inline-block;padding-block:8px}.alt .iaq{max-width:90px}.edb{margin:0 0 12px}.edb.on{padding:10px 12px;border:1px solid var(--line);border-radius:12px;display:grid;gap:8px}.edb .fl input{display:block;width:100%;height:44px;font-size:17px;margin-top:2px}.lnk.opn{padding:0;text-align:start}.lnk.opn b{text-decoration:underline;color:var(--link)}.imq{display:flex;gap:14px;align-items:center;margin-bottom:12px}.imq>img{width:110px;height:110px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}.imq h2{margin:0 0 4px}
+.recent{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}.recent>span{font-weight:700;margin-inline-end:4px}.sam{display:block;margin-top:4px;padding:6px 8px;background:#F4F6FB;border-radius:8px;font-size:.9em;line-height:1.5}.samh{margin-top:24px}.alert.ann{background:#E8EEFF;border-color:#1F3FBF}.alert.ann p{flex:1}.binb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}.binb>span:first-child{flex:1 1 100%}.binb .ln{display:flex;gap:8px;flex:1 1 100%}.binb input{flex:1;min-width:0;height:44px;font-size:17px}.phx{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}.phx .btn{cursor:pointer}
 .item h2{margin:0;font-size:22px;line-height:1.3}.pn{font-size:18px;margin:4px 0 12px;color:var(--mut)}.pn b{color:var(--ink)}.nums{border-collapse:collapse;width:100%;margin:6px 0 12px;font-size:17px}.nums th{font-size:13px;font-weight:500;color:var(--mut);text-align:start;padding:0 0 4px}.nums td{border-top:1px solid var(--line);padding:7px 0}.nums td+td,.nums th+th{padding-inline-start:12px}.nums small{color:var(--mut);font-size:13px}.whb{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 12px}.whb h3{margin:2px 0 0;font-size:16px}.whb h3 small{color:var(--mut);font-weight:400;font-size:12px}.whb .nums{margin:4px 0 0}.lst th{width:7.5em;font-size:13px;padding:7px 0;border-top:1px solid var(--line);vertical-align:top}.lst tr:first-child th,.lst tr:first-child td{border-top:0}.lst td{line-height:1.5}.urg{color:#B3261E}.last .hint{margin:6px 0 0}
 .tot{display:flex;align-items:center;gap:16px;background:var(--soft);border-radius:14px;padding:12px 18px}
 .tot.no{background:var(--redbg)}.tot strong{font-size:72px;line-height:1;color:var(--ok)}.tot p{margin:0;font-weight:700;font-size:18px}.tot small{display:block;font-weight:400;font-size:15px}
@@ -128,7 +130,7 @@ h1{font-size:19px;font-weight:700;letter-spacing:.02em}h1 small{font-size:12.5px
 #q{height:52px;border-radius:12px;font-size:17px;background:#fff;box-shadow:0 2px 10px rgb(0 0 0/.18);border:1px solid transparent;transition:box-shadow .15s}
 #q:focus{outline:none;box-shadow:0 0 0 3px rgb(96 140 255/.55),0 2px 10px rgb(0 0 0/.18)}
 #q::placeholder{color:#8a93a8;font-size:15.5px}
-.find svg{top:15px;width:22px;color:#64748b}#clr{top:4px;color:#64748b}
+.find svg{top:15px;width:22px;color:#64748b}#clr{top:4px;color:#64748b}#camq{top:4px;color:#64748b}
 /* tabs */
 nav{background:var(--card);border-bottom:1px solid var(--line);box-shadow:0 2px 10px rgb(15 23 42/.04)}
 nav .in{gap:2px;padding-block:6px}
@@ -188,7 +190,7 @@ dt,dd{padding:10px 0}dt{font-size:13.5px}dl>:nth-last-child(-n+2){border-bottom:
 .empty{color:var(--mut)}
 @media(max-width:640px){
  header{padding-block:10px 14px}h1{font-size:16.5px}h1 small{font-size:11.5px}#bell{width:42px;height:42px}
- #q{height:48px;font-size:16px}.find svg{top:13px}#clr{top:2px}
+ #q{height:48px;font-size:16px}.find svg{top:13px}#clr{top:2px}#camq{top:2px}
  nav .in{gap:4px;padding:6px 8px}
  nav button{grid-template-columns:auto auto;grid-template-rows:auto auto;justify-content:center;align-items:center;column-gap:6px;row-gap:3px;min-height:56px;font-size:11.5px;line-height:1.2;padding:6px 2px;border-radius:9px;text-align:center;white-space:nowrap;letter-spacing:0}
  nav svg{width:18px;height:18px}nav button b{grid-column:1/-1;justify-self:center;font-size:11px;padding:0 7px;min-width:22px}
@@ -358,7 +360,41 @@ const logList=()=>{const L=lst();return L.slice().sort((a,b)=>String(eff(b)).loc
 const lst=()=>{const w=lq.split(/\s+/).map(norm).filter(Boolean),n=norm(lq);return n?issues.filter(x=>{const i=owner(x.part),f=info[x.id]||{},h=norm(x.part)+' '+(i?.h||'')+' '+[f.mc,f.by,x.place].map(v=>norm(v||'')).join(' ');return h.includes(n)||w.every(k=>h.includes(k))}):issues};
 const waiting=()=>Object.keys(pend).filter(p=>D.some(i=>i.p===p));
 const askBar=()=>waiting().map(p=>`<div class="alert log1"><p><b>عملت Submit للصنف <bdi dir="ltr">${E(p)}</bdi>؟</b>أكّد عشان يتنقل لقايمة ORDERED.</p><button class="btn p" data-p="${E(p)}">أكّد</button></div>`).join('');
-function draw(){if(!D.length)return;tabs();const s=$('q').value.trim(),m=$('main');$('clr').hidden=!$('q').value;
+// ===== search by photo =====
+// Every part photo (the sheet's photos, photos added in the app, photos of app-added parts) is turned on this phone into a
+// MobileNet feature vector. The vectors are kept in IndexedDB, so this is done once per photo; then a photo taken of a part
+// is compared with all of them and the closest parts are listed. Runs fully on the phone; the model is fetched once and cached.
+let IMQ=null,MODEL=null,EMB=null;
+const photoOf=i=>i&&(PIC[i.p]||P[i.p]||i.img||(i.mg||[]).map(p=>P[p]||PIC[p]).find(Boolean));
+const idb=(()=>{let d;const o=()=>d||(d=new Promise((y,n)=>{const r=indexedDB.open('spares-emb',1);r.onupgradeneeded=()=>r.result.createObjectStore('v');r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)}));
+ const tx=async(m,f)=>{const db=await o();return new Promise((y,n)=>{const t=db.transaction('v',m),r=f(t.objectStore('v'));t.oncomplete=()=>y(r?.result);t.onerror=()=>n(t.error)})};
+ return{all:()=>tx('readonly',s=>s.getAll()),keys:()=>tx('readonly',s=>s.getAllKeys()),put:(k,v)=>tx('readwrite',s=>s.put(v,k))}})();
+const hashB=b=>{let h=b.length;for(let k=0;k<b.length;k+=97)h=(h*31+b.charCodeAt(k))|0;return h};
+const toImg=src=>new Promise((y,n)=>{const m=new Image();m.onload=()=>y(m);m.onerror=n;m.src=src});
+const canv=(m,crop=1)=>{const c=document.createElement('canvas');c.width=c.height=224;const x=c.getContext('2d'),w=m.naturalWidth||m.width,h=m.naturalHeight||m.height,s0=Math.min(w,h)*crop;
+ x.fillStyle='#fff';x.fillRect(0,0,224,224);if(crop<1)x.drawImage(m,(w-s0)/2,(h-s0)/2,s0,s0,0,0,224,224);else{const k=224/Math.max(w,h);x.drawImage(m,(224-w*k)/2,(224-h*k)/2,w*k,h*k)}return c};
+const vec=c=>tf.tidy(()=>{const e=MODEL.infer(c,true),v=e.div(e.norm());return v.dataSync().slice()});
+async function loadModel(say){if(MODEL)return;say('بيحمّل أداة البحث بالصورة (مرة واحدة بس)…');
+ await script('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');await script('https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js');
+ MODEL=await mobilenet.load({version:1,alpha:1.0})}
+async function buildIndex(say){const have=new Map(),keys=await idb.keys().catch(()=>[]),vals=await idb.all().catch(()=>[]);keys.forEach((k,j)=>have.set(k,vals[j]));
+ const todo=D.map(i=>[i,photoOf(i)]).filter(([,b])=>b);let n=0;EMB=[];
+ for(const [k,[i,b]] of todo.entries()){const h=hashB(b),o=have.get(i.p);let v;if(o&&o.h===h)v=o.v;else{try{const m=await toImg('data:image/jpeg;base64,'+b);v=Int16Array.from(vec(canv(m)),x=>Math.round(x*32767));await idb.put(i.p,{h,v}).catch(()=>{})}catch{continue}
+   if(++n%8===0){say(`بيجهّز صور القطع على الجهاز (أول مرة بس)… ${k+1} من ${todo.length}`);await new Promise(r=>setTimeout(r,0))}}
+  EMB.push([i.p,v])}}
+async function imgSearch(f){const say=t=>{IMQ={...(IMQ||{}),wait:t};$('q').value='';draw()};IMQ={src:'',wait:'بيقرأ الصورة…',res:null};draw();scrollTo(0,0);
+ try{const bm=await createImageBitmap(f,{imageOrientation:'from-image'}).catch(()=>null)||await toImg(URL.createObjectURL(f)),c0=document.createElement('canvas'),k=Math.min(1,480/Math.max(bm.width,bm.height));c0.width=bm.width*k;c0.height=bm.height*k;c0.getContext('2d').drawImage(bm,0,0,c0.width,c0.height);
+  IMQ.src=c0.toDataURL('image/jpeg',.8);await loadModel(say);if(!EMB||EMB.length<D.filter(photoOf).length*0.9)await buildIndex(say);say('بيدوّر…');
+  const qs=[vec(canv(c0)),vec(canv(c0,.8)),vec(canv(c0,.6))],sc=EMB.map(([p,v])=>{let best=-1;for(const q of qs){let d=0;for(let j=0;j<q.length;j++)d+=q[j]*v[j];best=Math.max(best,d/32767)}return[p,best]}).sort((a,b)=>b[1]-a[1]).slice(0,20);
+  IMQ={src:IMQ.src,res:sc};draw()}
+ catch(e){IMQ={src:IMQ?.src||'',err:navigator.onLine===false&&!MODEL?'أول مرة البحث بالصورة محتاج نت عشان يحمّل الأداة. بعد كده بيشتغل من غير نت.':'البحث بالصورة ما اشتغلش. جرّب صورة تانية أو تأكد من النت.'};draw()}}
+const imgView=()=>{const q=IMQ;return`<div class="imq">${q.src?`<img alt="الصورة اللي بتدوّر بيها" src="${q.src}">`:''}<div><h2>بحث بالصورة</h2>${q.wait?`<p class="hint" role="status">${E(q.wait)}</p>`:q.err?`<p class="hint" role="alert">${E(q.err)}</p>`:`<p class="hint">دول أقرب ${q.res.length} قطعة شكلها شبه الصورة، الأقرب الأول. راجع البارت نمبر قبل الصرف أو الطلب.</p>`}<button class="btn" id="camq2">صورة تانية</button></div></div>${q.res?`<ul class="list">${q.res.map(([p,s])=>{const i=D.find(d=>d.p===p);return i?row(i).replace('<span class="nm">',`<span class="tag ${s>.75?'ok':''}">تشابه ${Math.max(0,Math.round(s*100))}%</span><span class="nm">`):''}).join('')}</ul><p class="hint">البحث بيقارن بصور القطع اللي ليها صورة بس (${EMB?.length||0} قطعة). القطع اللي من غير صورة مش هتظهر هنا.</p>`:''}`};
+// check from a link: ?imgtest=PARTNO searches with that part's own photo
+setTimeout(()=>loadedP.then(()=>setTimeout(async()=>{const t=new URLSearchParams(location.search).get('imgtest'),i=t&&D.find(d=>d.p===t),b=photoOf(i);if(b)imgSearch(await (await fetch('data:image/jpeg;base64,'+b)).blob())},2500)),0);
+document.addEventListener('change',e=>{if(e.target.id==='camf'&&e.target.files[0])imgSearch(e.target.files[0])});
+document.addEventListener('click',e=>{if(e.target.closest('#camq2')){$('camf').value='';$('camf').click()}});
+function draw(){if(!D.length)return;tabs();const s=$('q').value.trim(),m=$('main');$('clr').hidden=!$('q').value&&!IMQ;
+ if(IMQ&&!norm(s)){m.innerHTML=imgView();return}
  if(norm(s)){const r=search(s);
   clearTimeout(rt);if(r.length===1){const p=pn(r[0]);rt=setTimeout(()=>{if(norm($('q').value)===norm(s))addRecent(p)},1200)}m.innerHTML=r.length===1?detail(r[0]):r.length?`<h2>${r.length} نتيجة</h2><p class="hint">دوس على الصنف عشان تشوف كل بياناته.</p>${list(r,0,1)}`:`<div class="empty"><h2>البارت نمبر ده مش موجود في الشيت</h2><p class="hint">راجع الرقم، أو جرّب جزء منه أو كود الماركة زي <bdi>KL3062</bdi>.</p><button class="btn p" id="addo">+ إضافة عنصر</button></div>`;return}
  if(view==='need'){const a=need();
@@ -376,7 +412,7 @@ function draw(){if(!D.length)return;tabs();const s=$('q').value.trim(),m=$('main
   ${nz.length?`<h2>خلصوا ومحتاجين طلب</h2>${list(nz,1)}`:''}<h2>قرّبوا يخلصوا أو خلصوا وليهم MRQ</h2><p class="hint">دول الأولى بالطلب.</p>${list([...pr,...low()])}
   ${eq.length?`<h2>خلصانين بس ليهم بديل في المخزن</h2><p class="hint">راجع البديل قبل ما تطلب.</p>${list(eq)}`:''}`}
 }
-function go(v){view=v;brand='';lq='';askDel='';shown=60;$('q').value='';try{history.replaceState(null,'','#'+v)}catch{}draw();scrollTo(0,0)}
+function go(v){IMQ=null;view=v;brand='';lq='';askDel='';shown=60;$('q').value='';try{history.replaceState(null,'','#'+v)}catch{}draw();scrollTo(0,0)}
 async function copy(t,n){try{await navigator.clipboard.writeText(t);toast(`اتنسخ ${n} صنف، الصقهم في إكسل`)}catch{toast('النسخ مش مسموح من هنا، افتح الأبلكيشن في المتصفح وجرّب تاني')}}
 const fail=e=>{if(/permission/i.test(e?.code||e))return'قاعدة البيانات رفضت التسجيل. راجع الـ Rules.';return e?.code==='slow'?'النت بطيء ولسه بيتسجل. استنى وما تكررش الصرف، ولما يتسجل الرصيد هيقل لوحده.':'الصرف ما اتسجلش والرصيد زي ما هو. جرّب تاني.'};
 const now=()=>new Date(db?db.time():Date.now()).toISOString();
@@ -511,7 +547,7 @@ async function delItem(id){if(busy||!live)return;if(askDel!==id){askDel=id;refre
  try{await db.doc('items/'+id).delete();$('dlg').close();$('q').value='';D=D.filter(i=>i.u!==id);added=Object.fromEntries(D.filter(i=>i.u).map(i=>[i.p,added[i.p]]));opener=null;toast('العنصر اتمسح من التطبيق.')}catch{toast('ما اتمسحش. جرّب تاني.')}busy=false;draw()}
 let tt;const toast=s=>{const t=$('toast');t.textContent=s;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)};
 document.addEventListener('click',async e=>{const o=e.target.closest('a[data-order]');if(o){const p=o.dataset.order,q=qtyOk(pick.oq);if(!q){e.preventDefault();omsg={p,t:'اكتب الكمية الأول.'};refresh();document.querySelector(($('dlg').open?'#body ':'#main ')+'[data-f=oq]')?.focus();return}o.href=orderUrl(D.find(i=>i.p===p),q);pick.oby||=who;pend[p]={q,id:pend[p]?.id||'ord'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)};savePend();omsg=null;setTimeout(refresh,50);return}const b=e.target.closest('button');if(!b)return;
- if(b.dataset.v)go(b.dataset.v);else if(b.id==='bell')go('need');else if(b.id==='clr'){$('q').value='';draw();$('q').focus()}
+ if(b.dataset.v)go(b.dataset.v);else if(b.id==='bell')go('need');else if(b.id==='clr'){IMQ=null;$('q').value='';draw();$('q').focus()}else if(b.id==='camq'){$('camf').value='';$('camf').click()}
  else if(b.dataset.st){pick.n+=+b.dataset.st;refresh()}
  else if(b.id==='addo')openAdd();else if(b.dataset.itemdel)delItem(b.dataset.itemdel);else if(b.dataset.sent)sent(b.dataset.sent);else if(b.dataset.nosend){delete pend[b.dataset.nosend];savePend();omsg=null;refresh()}else if(b.dataset.delord)delOrd(b.dataset.delord)
  else if(b.dataset.altadd)addAlt(b.dataset.altadd);else if(b.dataset.altdel)delAlt(b.dataset.altdel)
@@ -530,7 +566,7 @@ document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.pic){
 });
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.f==='lq'){lq=t.value;shown=60;askDel='';refresh();return}if(t.dataset.f==='oqs'){oqs=t.value;shown=60;askDel='';refresh();return}if(t.dataset.f==='who')who=t.value;else if(t.dataset.f)pick[t.dataset.f]=t.value});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList?.contains('ialt')){e.preventDefault();addAlt(pick.p)}if(e.key==='Enter'&&e.target.classList?.contains('ibin')){e.preventDefault();saveBin(pick.p)}});
-$('q').addEventListener('input',()=>{msg=amsg=omsg=null;askDel='';shown=60;draw();window.claude?.hot?.snapshot?.(()=>({q:$('q').value,view}))});
+$('q').addEventListener('input',()=>{IMQ=null;msg=amsg=omsg=null;askDel='';shown=60;draw();window.claude?.hot?.snapshot?.(()=>({q:$('q').value,view}))});
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['home','need','ordered','low','all','one','log'].includes(v)&&v!==view)go(v)});
 const start=s=>{if(s?.q)$('q').value=s.q;const v=s?.view||location.hash.slice(1);if(['home','need','ordered','low','all','one','log'].includes(v))view=v;draw()};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
