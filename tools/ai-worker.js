@@ -8,6 +8,7 @@ const ALLOW = ['https://heshamswelam.github.io'];
 
 const READ = `You are looking at a photo of an industrial electrical / automation spare part (or its label, box or nameplate).
 Read EVERYTHING printed on it carefully, including small, rotated or partly hidden text.
+Ignore plant/panel tag stickers like '=XG90-K1' or '-K3' (they are positions in the machine, not part codes). The real order code is printed on the device itself, e.g. 'DILM12-10', '24VDC'.
 Return JSON only:
 {"brand": "manufacturer or empty",
  "type_en": "short English type, e.g. 'inductive proximity sensor', 'contactor', 'PLC digital input terminal'",
