@@ -400,28 +400,42 @@ const hasD=w=>/[1-9]/.test(w)||(w.match(/0/g)||[]).length>=2;
 const textHits=ws=>{const sc=new Map();for(const i of D){let s=0,why='';for(const w of ws){let v=0;
   if(i.ids.includes(w)||NX[i.p]?.includes(w))v=100+w.length;else if(w.length>=5&&hasD(w)&&i.h.includes(w))v=40+w.length;else if(w.length>=4&&hasD(w)&&i.ids.some(id=>id.length>=4&&w.includes(id)))v=35;else if(w.length>=7&&!hasD(w)&&i.h.includes(w))v=6;
   if(v>0){s+=v;if(!why||v>=100)why=w}}if(s>=35)sc.set(i.p,[s,why])}const r=[...sc].sort((a,b)=>b[1][0]-a[1][0]);const top=r[0]?.[1][0]||0;return r.filter(x=>x[1][0]>=(top>=100?Math.min(100,top*.6):35)).slice(0,20)};
-async function imgSearch(f){const say=t=>{IMQ={...(IMQ||{}),wait:t};$('q').value='';draw()};IMQ={src:'',wait:'بيقرأ الصورة…',res:null,text:null,words:null};draw();scrollTo(0,0);
+const AIURL=()=>window.AI_URL||'';
+async function aiCall(body){const r=await fetch(AIURL(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||r.status);return j}
+const kwHits=a=>{const kw=[...new Set([a.type_en,...(a.keywords_en||[])].join(' ').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!/^(the|and|for|with|part|module|electrical|industrial)$/.test(w)))],br=(a.brand||'').toLowerCase().split(/[^a-z]+/)[0]||'';
+ if(!kw.length&&!br)return[];return D.map(i=>{const h=(i.b+' '+i.n+' '+i.t).toLowerCase();let s=br&&br.length>=3&&h.includes(br)?3:0;for(const w of kw)if(h.includes(w))s+=2;return[i.p,s]}).filter(x=>x[1]>=4).sort((a,b)=>b[1]-a[1]).slice(0,30)};
+async function imgSearch(f){const say=t=>{IMQ={...(IMQ||{}),wait:t};$('q').value='';draw()};IMQ={src:'',wait:'بيقرأ الصورة…',res:null,text:null,words:null,ai:null,aierr:''};draw();scrollTo(0,0);
  let bm;try{bm=await createImageBitmap(f,{imageOrientation:'from-image'}).catch(()=>null)||await toImg(URL.createObjectURL(f))}catch{IMQ={err:'الصورة دي مش بتتقري. جرّب صورة تانية.'};draw();return}
  const c0=document.createElement('canvas'),k=Math.min(1,480/Math.max(bm.width,bm.height));c0.width=bm.width*k;c0.height=bm.height*k;c0.getContext('2d').drawImage(bm,0,0,c0.width,c0.height);IMQ.src=c0.toDataURL('image/jpeg',.8);
+ // 0) AI (Gemini) reads and picks, when it's set up and online
+ let aiDone=false;if(AIURL()&&navigator.onLine!==false){try{say('الذكاء الاصطناعي بيفحص الصورة…');
+  const ca=document.createElement('canvas'),ka=Math.min(1,1280/Math.max(bm.width,bm.height));ca.width=bm.width*ka;ca.height=bm.height*ka;ca.getContext('2d').drawImage(bm,0,0,ca.width,ca.height);const img=ca.toDataURL('image/jpeg',.85).split(',')[1];
+  const a=await aiCall({image:img});const ws=[...new Set([...(a.model_codes||[]),...(a.part_numbers||[])].map(norm).filter(w=>w.length>=3).concat(readWords([...(a.model_codes||[]),...(a.part_numbers||[]),...(a.other_text||[])].join(' '))))];
+  IMQ.words=ws;IMQ.text=textHits(ws);IMQ.ai={sum:a.summary_ar||'',brand:a.brand||'',type:a.type_en||'',picks:null};say('الذكاء الاصطناعي بيدوّر على القطعة في المخزن…');
+  const cand=[...new Set([...IMQ.text.map(x=>x[0]),...kwHits(a).map(x=>x[0])])].slice(0,50).map(p=>D.find(d=>d.p===p)).filter(Boolean);
+  if(cand.length){const m=await aiCall({image:img,mode:'pick',candidates:cand.map(i=>({p:i.p,b:i.b,n:i.n+(i.t&&i.t!==i.n?' / '+i.t:'')}))});IMQ.ai.picks=(m.matches||[]).filter(x=>D.some(d=>d.p===x.p)).map(x=>[x.p,+x.conf||0,x.why_ar||''])}else IMQ.ai.picks=[];
+  aiDone=true}catch(e){IMQ.aierr='الذكاء الاصطناعي مردّش دلوقتي، فكمّلت بالقراءة العادية.'}}
  // 1) read the text
- try{const w=await ocrWorker(say);say('بيقرأ الأرقام والكلام المكتوب في الصورة…');const r=await w.recognize(ocrCanvas(bm));let ws=readWords(r.data.text);
+ if(!aiDone)try{const w=await ocrWorker(say);say('بيقرأ الأرقام والكلام المكتوب في الصورة…');const r=await w.recognize(ocrCanvas(bm));let ws=readWords(r.data.text);
   for(const [mx,rot] of [[2400,0],[1600,90],[1600,270]]){if(textHits(ws).length)break;say(rot?'بيقرأ الكلام المكتوب بالعرض…':'بيقرأ الصورة بدقة أعلى…');const r2=await w.recognize(ocrCanvas(bm,mx,rot));ws=[...new Set([...ws,...readWords(r2.data.text)])]}
   IMQ.words=ws;IMQ.text=textHits(ws)}catch{IMQ.words=null;IMQ.text=[]}
- IMQ.wait=IMQ.text.length?'':'بيقارن شكل الصورة بصور القطع…';draw();
+ IMQ.wait=IMQ.text.length||IMQ.ai?.picks?.length?'':'بيقارن شكل الصورة بصور القطع…';draw();
  // 2) the look
  try{await loadModel(t=>{IMQ.vwait=t;draw()});if(!EMB||EMB.length<D.filter(photoOf).length*0.9)await buildIndex(t=>{IMQ.vwait=t;draw()});
   const qs=[vec(canv(c0)),vec(canv(c0,.8)),vec(canv(c0,.6))],sc=EMB.map(([p,v])=>{let best=-1;for(const q of qs){let d=0;for(let j=0;j<q.length;j++)d+=q[j]*v[j];best=Math.max(best,d/32767)}return[p,best]}).sort((a,b)=>b[1]-a[1]).slice(0,30);
   IMQ.res=sc;IMQ.wait='';IMQ.vwait='';draw()}
  catch{IMQ.vwait='';IMQ.wait='';IMQ.verr=navigator.onLine===false&&!MODEL?'المقارنة بالشكل محتاجة نت أول مرة.':'المقارنة بالشكل ما اشتغلتش.';draw()}}
-const imgView=()=>{const q=IMQ,vis=new Map((q.res||[]).map(([p,s])=>[p,s])),tx=q.text||[],txp=new Set(tx.map(x=>x[0]));
+const imgView=()=>{const q=IMQ,vis=new Map((q.res||[]).map(([p,s])=>[p,s])),aip=q.ai?.picks||[],aiS=new Set(aip.map(x=>x[0])),tx=(q.text||[]).filter(x=>!aiS.has(x[0])),txp=new Set([...tx.map(x=>x[0]),...aiS]);
  const tag=(i,html)=>row(i).replace('<span class="nm">',html+'<span class="nm">');
+ const alist=aip.map(([p,c,why])=>{const i=D.find(d=>d.p===p);return i?tag(i,`<span class="tag ${c>=70?'ok':''}">الذكاء الاصطناعي ${Math.round(c)}%</span>${why?`<small class="hint" style="display:block">${E(why)}</small>`:''}`):''}).join('');
  const tlist=tx.map(([p,[s,why]])=>{const i=D.find(d=>d.p===p);return i?tag(i,`<span class="tag ok">مكتوب في الصورة: <bdi dir="ltr">${E(why)}</bdi></span>${vis.has(p)?`<span class="tag">تشابه الشكل ${Math.max(0,Math.round(vis.get(p)*100))}%</span>`:''}`):''}).join('');
- const vlist=(q.res||[]).filter(([p])=>!txp.has(p)).slice(0,tx.length?8:20).map(([p,s])=>{const i=D.find(d=>d.p===p);return i?tag(i,`<span class="tag ${s>.75?'ok':''}">تشابه الشكل ${Math.max(0,Math.round(s*100))}%</span>`):''}).join('');
+ const vlist=(q.res||[]).filter(([p])=>!txp.has(p)).slice(0,tx.length||aip.length?8:20).map(([p,s])=>{const i=D.find(d=>d.p===p);return i?tag(i,`<span class="tag ${s>.75?'ok':''}">تشابه الشكل ${Math.max(0,Math.round(s*100))}%</span>`):''}).join('');
  return`<div class="imq">${q.src?`<img alt="الصورة اللي بتدوّر بيها" src="${q.src}">`:''}<div><h2>بحث بالصورة</h2>${q.wait?`<p class="hint" role="status">${E(q.wait)}</p>`:q.err?`<p class="hint" role="alert">${E(q.err)}</p>`:''}
  ${q.words?`<p class="hint">قريت من الصورة: ${q.words.length?q.words.slice(0,12).map(w=>`<bdi dir="ltr" class="tag">${E(w)}</bdi>`).join(' '):'مفيش أرقام أو كلام واضح. صوّر الليبل أو الرقم من قريب وفي نور كويس.'}</p>`:''}<button class="btn" id="camq2">صورة تانية</button></div></div>
- ${tx.length?`<h2>مطابقة للمكتوب في الصورة</h2><p class="hint">لقيت ${tx.length} قطعة فيها رقم أو كود من اللي في الصورة، الأقرب الأول.</p><ul class="list">${tlist}</ul>`:q.words&&!q.wait?'<p class="hint">مفيش قطعة فيها نفس الأرقام اللي في الصورة، فدي النتايج بالشكل بس.</p>':''}
+ ${q.ai?`<h2>رأي الذكاء الاصطناعي</h2>${q.ai.sum?`<p class="hint">${E(q.ai.sum)}</p>`:''}${aip.length?`<ul class="list">${alist}</ul>`:q.ai.picks?'<p class="hint">ملقاش قطعة في المخزن متأكد إنها هي. شوف النتايج اللي تحت.</p>':''}`:''}${q.aierr?`<p class="hint">${E(q.aierr)}</p>`:''}
+ ${tx.length?`<h2>${aip.length?'كمان فيها نفس المكتوب':'مطابقة للمكتوب في الصورة'}</h2><p class="hint">لقيت ${tx.length} قطعة فيها رقم أو كود من اللي في الصورة، الأقرب الأول.</p><ul class="list">${tlist}</ul>`:q.words&&!q.wait?(aip.length?'':'<p class="hint">مفيش قطعة فيها نفس الأرقام اللي في الصورة، فدي النتايج بالشكل بس.</p>'):''}
  ${q.vwait?`<p class="hint" role="status">${E(q.vwait)}</p>`:''}${q.verr?`<p class="hint">${E(q.verr)}</p>`:''}
- ${vlist?`<h2>${tx.length?'قطع تانية شبهها في الشكل':'شبهها في الشكل'}</h2><ul class="list">${vlist}</ul><p class="hint">المقارنة بالشكل بتشمل القطع اللي ليها صورة بس (${EMB?.length||0} قطعة). راجع البارت نمبر قبل الصرف أو الطلب.</p>`:''}`};
+ ${vlist?`<h2>${tx.length||aip.length?'قطع تانية شبهها في الشكل':'شبهها في الشكل'}</h2><ul class="list">${vlist}</ul><p class="hint">المقارنة بالشكل بتشمل القطع اللي ليها صورة بس (${EMB?.length||0} قطعة). راجع البارت نمبر قبل الصرف أو الطلب.</p>`:''}`};
 // check from a link: ?imgtest=PARTNO searches with that part's own photo
 setTimeout(()=>loadedP.then(()=>setTimeout(async()=>{const t=new URLSearchParams(location.search).get('imgtest'),i=t&&D.find(d=>d.p===t),b=photoOf(i);if(b)imgSearch(await (await fetch('data:image/jpeg;base64,'+b)).blob());const tx=new URLSearchParams(location.search).get('imgtxt');if(tx){const c=document.createElement('canvas');c.width=900;c.height=300;const x=c.getContext('2d');x.fillStyle='#ddd';x.fillRect(0,0,900,300);x.fillStyle='#111';x.font='bold 64px Arial';x.fillText(tx,40,120);x.font='36px Arial';x.fillText('BECKHOFF  24V DC',40,200);c.toBlob(bl=>imgSearch(bl),'image/jpeg',.9)}},2500)),0);
 document.addEventListener('change',e=>{if(e.target.id==='camf'&&e.target.files[0])imgSearch(e.target.files[0])});
