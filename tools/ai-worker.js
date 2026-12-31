@@ -42,6 +42,9 @@ async function handle(req, env) {
     const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
     if (req.method !== 'POST') return out({ ok: true, msg: 'Electrical Stock AI is running' });
     if (!ALLOW.includes(origin)) return out({ error: 'origin' }, 403);
+    let b; try { b = await req.json() } catch { return out({ error: 'bad json' }, 400) }
+    const img = String(b.image || '');
+    if (!img || img.length > 2_000_000) return out({ error: 'image' }, 400);
     let prompt = READ;
     if (b.mode === 'pick') {
       const c = (Array.isArray(b.candidates) ? b.candidates : []).slice(0, 60)
