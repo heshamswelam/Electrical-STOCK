@@ -1,4 +1,4 @@
-// ⬇️ الصق مفتاح Gemini بين علامتي التنصيص في السطر 2 (بدل الكلمة PASTE_KEY_HERE)
+// اختياري: مفتاح Gemini في السطر 2. لو سبته زي ما هو، السيرفر بيستخدم ذكاء Cloudflare (Workers AI) ومش محتاج مفتاح.
 const MY_KEY = "PASTE_KEY_HERE";
 
 // Cloudflare Worker: يوصّل تطبيق Electrical Stock بـ Gemini من غير ما المفتاح يبان في التطبيق.
@@ -42,14 +42,6 @@ async function handle(req, env) {
     const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
     if (req.method !== 'POST') return out({ ok: true, msg: 'Electrical Stock AI is running' });
     if (!ALLOW.includes(origin)) return out({ error: 'origin' }, 403);
-    const raw = String(env.GEMINI_KEY || (MY_KEY !== 'PASTE_KEY_HERE' ? MY_KEY : ''));
-    const m = raw.match(/AIza[0-9A-Za-z_\-]{20,}/);
-    const key = m ? m[0] : raw.replace(/[\s\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF"'`]/g, '');
-    if (!key) return out({ error: 'no key' }, 500);
-    if (!/^[\x21-\x7E]+$/.test(key)) return out({ error: 'المفتاح مش مفهوم (طوله ' + raw.length + ' حرف). امسح GEMINI_KEY وحطه تاني من زرار النسخ في aistudio.' }, 500);
-    let b; try { b = await req.json() } catch { return out({ error: 'bad json' }, 400) }
-    const img = String(b.image || '');
-    if (!img || img.length > 2_000_000) return out({ error: 'image' }, 400);
     let prompt = READ;
     if (b.mode === 'pick') {
       const c = (Array.isArray(b.candidates) ? b.candidates : []).slice(0, 60)
@@ -57,19 +49,38 @@ async function handle(req, env) {
       if (!c) return out({ matches: [] });
       prompt = PICK(c);
     }
-    const body = JSON.stringify({
-      contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
-    });
-    let r;
-    for (const model of [env.MODEL, 'gemini-3.5-flash', 'gemini-2.5-flash'].filter(Boolean)) {
-      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body });
-      if (r.status !== 404 && r.status !== 429) break;
+    const raw = String(env.GEMINI_KEY || (MY_KEY !== 'PASTE_KEY_HERE' ? MY_KEY : ''));
+    const m = raw.match(/AIza[0-9A-Za-z_\-]{20,}/);
+    const key = m ? m[0] : '';
+    let t;
+    if (key) {
+      const body = JSON.stringify({
+        contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
+      });
+      let r;
+      for (const model of [env.MODEL, 'gemini-3.5-flash', 'gemini-2.5-flash'].filter(Boolean)) {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body });
+        if (r.status !== 404 && r.status !== 429) break;
+      }
+      if (!r.ok) return out({ error: 'gemini ' + r.status, detail: (await r.text()).slice(0, 300) }, 502);
+      const j = await r.json();
+      t = j?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '{}';
+    } else if (env.AI) {
+      const MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
+      const ask = () => env.AI.run(MODEL, {
+        messages: [{ role: 'system', content: 'You answer with one JSON object only, no other text.' }, { role: 'user', content: prompt }],
+        image: 'data:image/jpeg;base64,' + img, max_tokens: 900, temperature: 0.1 });
+      let res;
+      try { res = await ask() } catch (e) {
+        if (/agree|5016|license/i.test(String(e && e.message))) { await env.AI.run(MODEL, { prompt: 'agree' }); res = await ask() } else throw e;
+      }
+      t = typeof res?.response === 'string' ? res.response : JSON.stringify(res?.response || {});
+    } else {
+      return out({ error: 'no key: ضيف Workers AI binding باسم AI أو حط مفتاح Gemini في السطر 2' }, 500);
     }
-    if (!r.ok) return out({ error: 'gemini ' + r.status, detail: (await r.text()).slice(0, 300) }, 502);
-    const j = await r.json();
-    const t = j?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '{}';
-    try { return out(JSON.parse(t.replace(/^```json|```$/g, '').trim())) } catch { return out({ error: 'parse', raw: t.slice(0, 300) }, 502) }
+    const jm = String(t).match(/\{[\s\S]*\}/);
+    try { return out(JSON.parse(jm ? jm[0] : t)) } catch { return out({ error: 'parse', raw: String(t).slice(0, 300) }, 502) }
   }
 }
