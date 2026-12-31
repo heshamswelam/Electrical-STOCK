@@ -65,7 +65,7 @@ async function handle(req, env) {
         const r = await fetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-api-key': ck, 'anthropic-version': '2023-06-01' },
-          body: JSON.stringify({ model, max_tokens: 1000, temperature: 0,
+          body: JSON.stringify({ model, max_tokens: 1000,
             system: 'You read industrial part labels very carefully. Answer with one JSON object only, no other text.',
             messages: [{ role: 'user', content: [
               { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img } },
