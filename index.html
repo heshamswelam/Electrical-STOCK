@@ -401,7 +401,7 @@ const textHits=ws=>{const sc=new Map();for(const i of D){let s=0,why='';for(cons
   if(i.ids.includes(w)||NX[i.p]?.includes(w))v=100+w.length;else if(w.length>=5&&hasD(w)&&i.h.includes(w))v=40+w.length;else if(w.length>=4&&hasD(w)&&i.ids.some(id=>id.length>=4&&w.includes(id)))v=35;else if(w.length>=7&&!hasD(w)&&i.h.includes(w))v=6;
   if(v>0){s+=v;if(!why||v>=100)why=w}}if(s>=35)sc.set(i.p,[s,why])}const r=[...sc].sort((a,b)=>b[1][0]-a[1][0]);const top=r[0]?.[1][0]||0;return r.filter(x=>x[1][0]>=(top>=100?Math.min(100,top*.6):35)).slice(0,20)};
 const AIURL=()=>window.AI_URL||'';
-async function aiCall(body){const r=await fetch(AIURL(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let j;try{j=await r.json()}catch{throw new Error('HTTP '+r.status)}if(!r.ok||j.error)throw new Error((j.error||r.status)+(j.detail?' '+j.detail:''));return j}
+async function aiCall(body){const r=await fetch(AIURL(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let j;try{j=await r.json()}catch{throw new Error('HTTP '+r.status)}if(j&&j.error==='parse'&&j.raw)return{raw:String(j.raw)};if(!r.ok||j.error)throw new Error((j.error||r.status)+(j.detail?' '+j.detail:''));return j}
 const kwHits=a=>{const kw=[...new Set([a.type_en,...(a.keywords_en||[])].join(' ').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!/^(the|and|for|with|part|module|electrical|industrial)$/.test(w)))],br=(a.brand||'').toLowerCase().split(/[^a-z]+/)[0]||'';
  if(!kw.length&&!br)return[];return D.map(i=>{const h=(i.b+' '+i.n+' '+i.t).toLowerCase();let s=br&&br.length>=3&&h.includes(br)?3:0;for(const w of kw)if(h.includes(w))s+=2;return[i.p,s]}).filter(x=>x[1]>=4).sort((a,b)=>b[1]-a[1]).slice(0,30)};
 async function imgSearch(f){const say=t=>{IMQ={...(IMQ||{}),wait:t};$('q').value='';draw()};IMQ={src:'',wait:'بيقرأ الصورة…',res:null,text:null,words:null,ai:null,aierr:''};draw();scrollTo(0,0);
@@ -411,7 +411,8 @@ async function imgSearch(f){const say=t=>{IMQ={...(IMQ||{}),wait:t};$('q').value
  let aiDone=false;if(AIURL()&&navigator.onLine!==false){try{say('الذكاء الاصطناعي بيفحص الصورة…');
   const ca=document.createElement('canvas'),ka=Math.min(1,1280/Math.max(bm.width,bm.height));ca.width=bm.width*ka;ca.height=bm.height*ka;ca.getContext('2d').drawImage(bm,0,0,ca.width,ca.height);const img=ca.toDataURL('image/jpeg',.85).split(',')[1];
   const a=await aiCall({image:img});const ws=[...new Set([...(a.model_codes||[]),...(a.part_numbers||[])].flatMap(c=>[norm(c),...String(c).split(/[\s\/]+/).map(norm)]).filter(w=>w.length>=4&&hasD(w)))];
-  IMQ.words=ws;IMQ.text=textHits(ws);IMQ.ai={sum:[a.brand,a.type_en].filter(Boolean).join(' · ')+(a.summary_ar&&/[\u0600-\u06FF]/.test(a.summary_ar)&&a.summary_ar.length<160&&!/(.{12,}).*\1/.test(a.summary_ar)?' — '+a.summary_ar:''),brand:a.brand||'',type:a.type_en||'',picks:null};IMQ._img=img;IMQ._a=a;
+  IMQ.words=ws;IMQ.text=textHits(ws);const kb=new Set(D.map(i=>(i.b||'').toLowerCase()).filter(Boolean)),brOk=a.brand&&[...kb].some(b=>b.split(/[\s\/]+/)[0]===String(a.brand).toLowerCase().split(/[\s\/]+/)[0]);
+  IMQ.ai={sum:[brOk?a.brand:'',a.type_en].filter(Boolean).join(' · ')+'',_s:(a.summary_ar&&/[\u0600-\u06FF]/.test(a.summary_ar)&&a.summary_ar.length<160&&!/(.{12,}).*\1/.test(a.summary_ar)?' — '+a.summary_ar:''),brand:a.brand||'',type:a.type_en||'',picks:null};IMQ._img=img;IMQ._a=a;
   aiDone=true}catch(e){IMQ.aierr='الذكاء الاصطناعي مردّش دلوقتي، فكمّلت بالقراءة العادية. ('+String(e&&e.message||e).slice(0,160)+')'}}
  // 1) read the text
  if(!aiDone)try{const w=await ocrWorker(say);say('بيقرأ الأرقام والكلام المكتوب في الصورة…');const r=await w.recognize(ocrCanvas(bm));let ws=readWords(r.data.text);
@@ -425,9 +426,9 @@ async function imgSearch(f){const say=t=>{IMQ={...(IMQ||{}),wait:t};$('q').value
  catch{IMQ.vwait='';IMQ.wait='';IMQ.verr=navigator.onLine===false&&!MODEL?'المقارنة بالشكل محتاجة نت أول مرة.':'المقارنة بالشكل ما اشتغلتش.';draw()}
  await aiPick()}
 async function aiPick(){if(!IMQ||!IMQ._img)return;const a=IMQ._a;try{IMQ.wait='الذكاء الاصطناعي بيقارن القطعة بالمخزن…';draw();
-  const cand=[...new Set([...(IMQ.text||[]).slice(0,15).map(x=>x[0]),...(IMQ.res||[]).slice(0,15).map(x=>x[0]),...kwHits(a).slice(0,20).map(x=>x[0])])].slice(0,45).map(p=>D.find(d=>d.p===p)).filter(Boolean);
-  if(cand.length){const m=await aiCall({image:IMQ._img,mode:'pick',candidates:cand.map(i=>({p:i.p,b:i.b,n:i.n+(i.t&&i.t!==i.n?' / '+i.t:'')}))});IMQ.ai.picks=(m.matches||[]).filter(x=>D.some(d=>d.p===x.p)).slice(0,5).map(x=>[x.p,+x.conf||0,x.why_ar||x.why||''])}else IMQ.ai.picks=[]}
- catch(e){IMQ.ai.picks=[];IMQ.aierr='الذكاء الاصطناعي ماقدرش يختار دلوقتي. ('+String(e&&e.message||e).slice(0,120)+')'}
+  const cand=[...new Set([...(IMQ.text||[]).slice(0,15).map(x=>x[0]),...(IMQ.res||[]).slice(0,15).map(x=>x[0]),...kwHits(a).slice(0,20).map(x=>x[0])])].slice(0,30).map(p=>D.find(d=>d.p===p)).filter(Boolean);
+  if(cand.length){const m=await aiCall({image:IMQ._img,mode:'pick',candidates:cand.map(i=>({p:i.p,b:i.b,n:i.n+(i.t&&i.t!==i.n?' / '+i.t:'')}))});IMQ.ai.picks=m.raw?cand.filter(i=>m.raw.includes(i.p)).slice(0,5).map(i=>[i.p,60,'']):(m.matches||[]).filter(x=>cand.some(d=>d.p===x.p)).slice(0,5).map(x=>[x.p,Math.min(100,+x.conf||0),/[\u0600-\u06FF]/.test(x.why_ar||'')?x.why_ar:(x.why_ar||x.why||'')])}else IMQ.ai.picks=[]}
+ catch(e){IMQ.ai.picks=null;console.warn('ai pick',e)}
  IMQ.wait='';draw()}
 const imgView=()=>{const q=IMQ,vis=new Map((q.res||[]).map(([p,s])=>[p,s])),aip=q.ai?.picks||[],aiS=new Set(aip.map(x=>x[0])),tx=(q.text||[]).filter(x=>!aiS.has(x[0])),txp=new Set([...tx.map(x=>x[0]),...aiS]);
  const tag=(i,html)=>row(i).replace('<span class="nm">',html+'<span class="nm">');
