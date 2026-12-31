@@ -427,7 +427,8 @@ async function imgSearch(f){const say=t=>{IMQ={...(IMQ||{}),wait:t};$('q').value
  await aiPick()}
 async function aiPick(){if(!IMQ||!IMQ._img)return;const a=IMQ._a;try{IMQ.wait='الذكاء الاصطناعي بيقارن القطعة بالمخزن…';draw();
   const cand=[...new Set([...(IMQ.text||[]).slice(0,15).map(x=>x[0]),...(IMQ.res||[]).slice(0,15).map(x=>x[0]),...kwHits(a).slice(0,20).map(x=>x[0])])].slice(0,30).map(p=>D.find(d=>d.p===p)).filter(Boolean);
-  if(cand.length){const m=await aiCall({image:IMQ._img,mode:'pick',candidates:cand.map(i=>({p:i.p,b:i.b,n:i.n+(i.t&&i.t!==i.n?' / '+i.t:'')}))});IMQ.ai.picks=m.raw?cand.filter(i=>m.raw.includes(i.p)).slice(0,5).map(i=>[i.p,60,'']):(m.matches||[]).filter(x=>cand.some(d=>d.p===x.p)).slice(0,5).map(x=>[x.p,Math.min(100,+x.conf||0),/[\u0600-\u06FF]/.test(x.why_ar||'')?x.why_ar:(x.why_ar||x.why||'')])}else IMQ.ai.picks=[]}
+  if(cand.length){const m=await aiCall({image:IMQ._img,mode:'pick',candidates:cand.map(i=>({p:i.p,b:i.b,n:i.n+(i.t&&i.t!==i.n?' / '+i.t:'')}))});IMQ.ai.picks=m.raw?cand.filter(i=>m.raw.includes(i.p)).slice(0,5).map(i=>[i.p,60,'']):(m.matches||[]).filter(x=>cand.some(d=>d.p===x.p)).map(x=>[x.p,Math.min(100,+x.conf||0),/[\u0600-\u06FF]/.test(x.why_ar||'')?x.why_ar:(x.why_ar||x.why||'')]);
+  {const vs=new Map((IMQ.res||[]).map(([p,v])=>[p,v])),ts=new Set((IMQ.text||[]).filter(x=>x[1][0]>=100).map(x=>x[0]));IMQ.ai.picks=IMQ.ai.picks.map(([p,c,w])=>{const v=vs.get(p);const sc=ts.has(p)?Math.max(c,95):v==null?c*.8:Math.round(.5*c+50*Math.max(0,v));return[p,sc,w,v]}).filter(x=>x[1]>=55&&(x[3]==null||x[3]>=.55||ts.has(x[0]))).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x.slice(0,3))}}else IMQ.ai.picks=[]}
  catch(e){IMQ.ai.picks=null;console.warn('ai pick',e)}
  IMQ.wait='';draw()}
 const imgView=()=>{const q=IMQ,vis=new Map((q.res||[]).map(([p,s])=>[p,s])),aip=q.ai?.picks||[],aiS=new Set(aip.map(x=>x[0])),tx=(q.text||[]).filter(x=>!aiS.has(x[0])),txp=new Set([...tx.map(x=>x[0]),...aiS]);
