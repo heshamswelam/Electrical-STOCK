@@ -410,10 +410,8 @@ async function imgSearch(f){const say=t=>{IMQ={...(IMQ||{}),wait:t};$('q').value
  // 0) AI (Gemini) reads and picks, when it's set up and online
  let aiDone=false;if(AIURL()&&navigator.onLine!==false){try{say('الذكاء الاصطناعي بيفحص الصورة…');
   const ca=document.createElement('canvas'),ka=Math.min(1,1280/Math.max(bm.width,bm.height));ca.width=bm.width*ka;ca.height=bm.height*ka;ca.getContext('2d').drawImage(bm,0,0,ca.width,ca.height);const img=ca.toDataURL('image/jpeg',.85).split(',')[1];
-  const a=await aiCall({image:img});const ws=[...new Set([...(a.model_codes||[]),...(a.part_numbers||[])].map(norm).filter(w=>w.length>=3).concat(readWords([...(a.model_codes||[]),...(a.part_numbers||[]),...(a.other_text||[])].join(' '))))];
-  IMQ.words=ws;IMQ.text=textHits(ws);IMQ.ai={sum:a.summary_ar||'',brand:a.brand||'',type:a.type_en||'',picks:null};say('الذكاء الاصطناعي بيدوّر على القطعة في المخزن…');
-  const cand=[...new Set([...IMQ.text.map(x=>x[0]),...kwHits(a).map(x=>x[0])])].slice(0,50).map(p=>D.find(d=>d.p===p)).filter(Boolean);
-  if(cand.length){const m=await aiCall({image:img,mode:'pick',candidates:cand.map(i=>({p:i.p,b:i.b,n:i.n+(i.t&&i.t!==i.n?' / '+i.t:'')}))});IMQ.ai.picks=(m.matches||[]).filter(x=>D.some(d=>d.p===x.p)).map(x=>[x.p,+x.conf||0,x.why_ar||''])}else IMQ.ai.picks=[];
+  const a=await aiCall({image:img});const ws=[...new Set([...(a.model_codes||[]),...(a.part_numbers||[])].flatMap(c=>[norm(c),...String(c).split(/[\s\/]+/).map(norm)]).filter(w=>w.length>=4&&hasD(w)))];
+  IMQ.words=ws;IMQ.text=textHits(ws);IMQ.ai={sum:[a.brand,a.type_en].filter(Boolean).join(' · ')+(a.summary_ar&&/[\u0600-\u06FF]/.test(a.summary_ar)&&a.summary_ar.length<160&&!/(.{12,}).*\1/.test(a.summary_ar)?' — '+a.summary_ar:''),brand:a.brand||'',type:a.type_en||'',picks:null};IMQ._img=img;IMQ._a=a;
   aiDone=true}catch(e){IMQ.aierr='الذكاء الاصطناعي مردّش دلوقتي، فكمّلت بالقراءة العادية. ('+String(e&&e.message||e).slice(0,160)+')'}}
  // 1) read the text
  if(!aiDone)try{const w=await ocrWorker(say);say('بيقرأ الأرقام والكلام المكتوب في الصورة…');const r=await w.recognize(ocrCanvas(bm));let ws=readWords(r.data.text);
@@ -424,7 +422,13 @@ async function imgSearch(f){const say=t=>{IMQ={...(IMQ||{}),wait:t};$('q').value
  try{await loadModel(t=>{IMQ.vwait=t;draw()});if(!EMB||EMB.length<D.filter(photoOf).length*0.9)await buildIndex(t=>{IMQ.vwait=t;draw()});
   const qs=[vec(canv(c0)),vec(canv(c0,.8)),vec(canv(c0,.6))],sc=EMB.map(([p,v])=>{let best=-1;for(const q of qs){let d=0;for(let j=0;j<q.length;j++)d+=q[j]*v[j];best=Math.max(best,d/32767)}return[p,best]}).sort((a,b)=>b[1]-a[1]).slice(0,30);
   IMQ.res=sc;IMQ.wait='';IMQ.vwait='';draw()}
- catch{IMQ.vwait='';IMQ.wait='';IMQ.verr=navigator.onLine===false&&!MODEL?'المقارنة بالشكل محتاجة نت أول مرة.':'المقارنة بالشكل ما اشتغلتش.';draw()}}
+ catch{IMQ.vwait='';IMQ.wait='';IMQ.verr=navigator.onLine===false&&!MODEL?'المقارنة بالشكل محتاجة نت أول مرة.':'المقارنة بالشكل ما اشتغلتش.';draw()}
+ await aiPick()}
+async function aiPick(){if(!IMQ||!IMQ._img)return;const a=IMQ._a;try{IMQ.wait='الذكاء الاصطناعي بيقارن القطعة بالمخزن…';draw();
+  const cand=[...new Set([...(IMQ.text||[]).slice(0,15).map(x=>x[0]),...(IMQ.res||[]).slice(0,15).map(x=>x[0]),...kwHits(a).slice(0,20).map(x=>x[0])])].slice(0,45).map(p=>D.find(d=>d.p===p)).filter(Boolean);
+  if(cand.length){const m=await aiCall({image:IMQ._img,mode:'pick',candidates:cand.map(i=>({p:i.p,b:i.b,n:i.n+(i.t&&i.t!==i.n?' / '+i.t:'')}))});IMQ.ai.picks=(m.matches||[]).filter(x=>D.some(d=>d.p===x.p)).slice(0,5).map(x=>[x.p,+x.conf||0,x.why_ar||x.why||''])}else IMQ.ai.picks=[]}
+ catch(e){IMQ.ai.picks=[];IMQ.aierr='الذكاء الاصطناعي ماقدرش يختار دلوقتي. ('+String(e&&e.message||e).slice(0,120)+')'}
+ IMQ.wait='';draw()}
 const imgView=()=>{const q=IMQ,vis=new Map((q.res||[]).map(([p,s])=>[p,s])),aip=q.ai?.picks||[],aiS=new Set(aip.map(x=>x[0])),tx=(q.text||[]).filter(x=>!aiS.has(x[0])),txp=new Set([...tx.map(x=>x[0]),...aiS]);
  const tag=(i,html)=>row(i).replace('<span class="nm">',html+'<span class="nm">');
  const alist=aip.map(([p,c,why])=>{const i=D.find(d=>d.p===p);return i?tag(i,`<span class="tag ${c>=70?'ok':''}">الذكاء الاصطناعي ${Math.round(c)}%</span>${why?`<small class="hint" style="display:block">${E(why)}</small>`:''}`):''}).join('');
