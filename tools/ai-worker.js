@@ -39,7 +39,9 @@ async function handle(req, env) {
     const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
     if (req.method !== 'POST') return out({ ok: true, msg: 'Electrical Stock AI is running' });
     if (!ALLOW.includes(origin)) return out({ error: 'origin' }, 403);
-    if (!env.GEMINI_KEY) return out({ error: 'no key' }, 500);
+    const key = String(env.GEMINI_KEY || '').trim().replace(/^["'`]+|["'`]+$/g, '').trim();
+    if (!key) return out({ error: 'no key' }, 500);
+    if (!/^[\x21-\x7E]+$/.test(key)) return out({ error: 'المفتاح فيه حروف غلط (مسافة أو حرف عربي أو سطر جديد). امسح GEMINI_KEY وحطه تاني.' }, 500);
     let b; try { b = await req.json() } catch { return out({ error: 'bad json' }, 400) }
     const img = String(b.image || '');
     if (!img || img.length > 2_000_000) return out({ error: 'image' }, 400);
@@ -57,7 +59,7 @@ async function handle(req, env) {
     let r;
     for (const model of [env.MODEL, 'gemini-3.5-flash', 'gemini-2.5-flash'].filter(Boolean)) {
       r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY }, body });
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body });
       if (r.status !== 404 && r.status !== 429) break;
     }
     if (!r.ok) return out({ error: 'gemini ' + r.status, detail: (await r.text()).slice(0, 300) }, 502);
