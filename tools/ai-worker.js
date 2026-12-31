@@ -42,8 +42,9 @@ async function handle(req, env) {
     const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
     const raw = String(env.GEMINI_KEY || (MY_KEY !== 'PASTE_KEY_HERE' ? MY_KEY : ''));
     const km = raw.match(/AIza[0-9A-Za-z_\-]{20,}/);
-    const key = km ? km[0] : '';
-    if (req.method !== 'POST') return out({ ok: true, msg: 'Electrical Stock AI is running', engine: key ? 'gemini' : (env.AI ? 'cloudflare' : 'none'), key_found: !!key, key_chars: raw.length });
+    const tok = raw.split(/[\s"'=:,;]+/).filter(x => /^[0-9A-Za-z_.\-]{30,120}$/.test(x)).pop() || '';
+    const key = km ? km[0] : tok;
+    if (req.method !== 'POST') return out({ ok: true, msg: 'Electrical Stock AI is running', engine: key ? 'gemini' : (env.AI ? 'cloudflare' : 'none'), key_found: !!key, key_type: km ? 'AIza' : (tok ? 'other' : 'none'), key_chars: raw.length, used_chars: key.length });
     if (!ALLOW.includes(origin)) return out({ error: 'origin' }, 403);
     let b; try { b = await req.json() } catch { return out({ error: 'bad json' }, 400) }
     const img = String(b.image || '');
