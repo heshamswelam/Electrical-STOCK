@@ -63,10 +63,10 @@ async function handle(req, env) {
         generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
       });
       let r;
-      for (const model of [env.MODEL, 'gemini-3.5-flash', 'gemini-2.5-flash'].filter(Boolean)) {
+      for (const model of [env.MODEL, 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].filter(Boolean)) {
         r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body });
-        if (r.status !== 404 && r.status !== 429) break;
+        if (r.ok || [400, 401, 403].includes(r.status)) break;
       }
       if (r.ok) {
         const j = await r.json();
