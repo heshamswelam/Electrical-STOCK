@@ -23,6 +23,16 @@ ${list}`;
 
 export default {
   async fetch(req, env) {
+    try { return await handle(req, env) }
+    catch (e) {
+      return new Response(JSON.stringify({ error: 'worker: ' + String(e && e.message || e).slice(0, 200) }),
+        { status: 500, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' } });
+    }
+  }
+};
+
+async function handle(req, env) {
+  {
     const origin = req.headers.get('Origin') || '';
     const cors = { 'Access-Control-Allow-Origin': ALLOW.includes(origin) ? origin : ALLOW[0], 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' };
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
@@ -55,4 +65,4 @@ export default {
     const t = j?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '{}';
     try { return out(JSON.parse(t.replace(/^```json|```$/g, '').trim())) } catch { return out({ error: 'parse', raw: t.slice(0, 300) }, 502) }
   }
-};
+}
