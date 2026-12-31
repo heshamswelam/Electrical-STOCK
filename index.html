@@ -382,13 +382,44 @@ async function buildIndex(say){const have=new Map(),keys=await idb.keys().catch(
  for(const [k,[i,b]] of todo.entries()){const h=hashB(b),o=have.get(i.p);let v;if(o&&o.h===h)v=o.v;else{try{const m=await toImg('data:image/jpeg;base64,'+b);v=Int16Array.from(vec(canv(m)),x=>Math.round(x*32767));await idb.put(i.p,{h,v}).catch(()=>{})}catch{continue}
    if(++n%8===0){say(`بيجهّز صور القطع على الجهاز (أول مرة بس)… ${k+1} من ${todo.length}`);await new Promise(r=>setTimeout(r,0))}}
   EMB.push([i.p,v])}}
-async function imgSearch(f){const say=t=>{IMQ={...(IMQ||{}),wait:t};$('q').value='';draw()};IMQ={src:'',wait:'بيقرأ الصورة…',res:null};draw();scrollTo(0,0);
- try{const bm=await createImageBitmap(f,{imageOrientation:'from-image'}).catch(()=>null)||await toImg(URL.createObjectURL(f)),c0=document.createElement('canvas'),k=Math.min(1,480/Math.max(bm.width,bm.height));c0.width=bm.width*k;c0.height=bm.height*k;c0.getContext('2d').drawImage(bm,0,0,c0.width,c0.height);
-  IMQ.src=c0.toDataURL('image/jpeg',.8);await loadModel(say);if(!EMB||EMB.length<D.filter(photoOf).length*0.9)await buildIndex(say);say('بيدوّر…');
-  const qs=[vec(canv(c0)),vec(canv(c0,.8)),vec(canv(c0,.6))],sc=EMB.map(([p,v])=>{let best=-1;for(const q of qs){let d=0;for(let j=0;j<q.length;j++)d+=q[j]*v[j];best=Math.max(best,d/32767)}return[p,best]}).sort((a,b)=>b[1]-a[1]).slice(0,20);
-  IMQ={src:IMQ.src,res:sc};draw()}
- catch(e){IMQ={src:IMQ?.src||'',err:navigator.onLine===false&&!MODEL?'أول مرة البحث بالصورة محتاج نت عشان يحمّل الأداة. بعد كده بيشتغل من غير نت.':'البحث بالصورة ما اشتغلش. جرّب صورة تانية أو تأكد من النت.'};draw()}}
-const imgView=()=>{const q=IMQ;return`<div class="imq">${q.src?`<img alt="الصورة اللي بتدوّر بيها" src="${q.src}">`:''}<div><h2>بحث بالصورة</h2>${q.wait?`<p class="hint" role="status">${E(q.wait)}</p>`:q.err?`<p class="hint" role="alert">${E(q.err)}</p>`:`<p class="hint">دول أقرب ${q.res.length} قطعة شكلها شبه الصورة، الأقرب الأول. راجع البارت نمبر قبل الصرف أو الطلب.</p>`}<button class="btn" id="camq2">صورة تانية</button></div></div>${q.res?`<ul class="list">${q.res.map(([p,s])=>{const i=D.find(d=>d.p===p);return i?row(i).replace('<span class="nm">',`<span class="tag ${s>.75?'ok':''}">تشابه ${Math.max(0,Math.round(s*100))}%</span><span class="nm">`):''}).join('')}</ul><p class="hint">البحث بيقارن بصور القطع اللي ليها صورة بس (${EMB?.length||0} قطعة). القطع اللي من غير صورة مش هتظهر هنا.</p>`:''}`};
+// --- reading the photo: any part no., order code or type written on the part or its label is read (OCR, on the phone)
+// and looked up like a typed search; the look of the photo is used after that, to rank and to fill in.
+let OCRW=null;
+async function ocrWorker(say){if(OCRW)return OCRW;say('بيحمّل أداة قراءة الأرقام (مرة واحدة بس)…');
+ await script('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');OCRW=await Tesseract.createWorker('eng');return OCRW}
+const ocrCanvas=(bm,max=1600)=>{const k=Math.min(2.5,max/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=bm.width*k;c.height=bm.height*k;const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.4)';x.drawImage(bm,0,0,c.width,c.height);return c};
+// words worth looking up: anything with a digit (part no., KL1418, 6ES7972-0BA41), long words, and spaced number groups joined (500 671 002)
+const readWords=t=>{const raw=String(t).toUpperCase().split(/[\s,;:()\[\]{}"'|]+/).map(w=>w.replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g,'')).filter(Boolean),out=new Set();
+ raw.forEach((w,k)=>{const n=norm(w);if(n.length>=3&&/\d/.test(n)&&/[A-Z0-9]/.test(n))out.add(n);else if(n.length>=6&&/^[A-Z]+$/.test(n))out.add(n);
+  {const n1=norm(raw[k+1]||''),n2=norm(raw[k+2]||'');if(/\d/.test(n)&&/\d/.test(n1)&&n.length<=8&&n1.length<=8){out.add(n+n1);if(/\d/.test(n2)&&n2.length<=8)out.add(n+n1+n2)}}
+  if(/^\d{2,4}$/.test(w)&&/^\d{2,4}$/.test(raw[k+1]||'')){out.add(norm(w+raw[k+1]));if(/^\d{2,4}$/.test(raw[k+2]||''))out.add(norm(w+raw[k+1]+raw[k+2]))}
+  if(/\d/.test(n)&&n.replace(/\D/g,'').length>=n.length/2){const v=n.replace(/[IL]/g,'1').replace(/S/g,'5').replace(/B/g,'8').replace(/Z/g,'2').replace(/G/g,'6');if(v!==n)out.add(v)}});
+ return [...out].filter(w=>w.length>=3&&!/^(0+|1+|24V|230V|400V|50HZ|60HZ)$/.test(w)).slice(0,40)};
+const textHits=ws=>{const sc=new Map();for(const i of D){let s=0,why='';for(const w of ws){let v=0;
+  if(i.ids.includes(w)||NX[i.p]?.includes(w))v=100+w.length;else if(w.length>=5&&/\d/.test(w)&&i.h.includes(w))v=40+w.length;else if(w.length>=4&&/\d/.test(w)&&i.ids.some(id=>id.length>=4&&w.includes(id)))v=35;else if(w.length>=7&&/^[A-Z]+$/.test(w)&&i.h.includes(w))v=6;
+  if(v>0){s+=v;if(!why||v>=100)why=w}}if(s>=35)sc.set(i.p,[s,why])}return [...sc].sort((a,b)=>b[1][0]-a[1][0]).slice(0,20)};
+async function imgSearch(f){const say=t=>{IMQ={...(IMQ||{}),wait:t};$('q').value='';draw()};IMQ={src:'',wait:'بيقرأ الصورة…',res:null,text:null,words:null};draw();scrollTo(0,0);
+ let bm;try{bm=await createImageBitmap(f,{imageOrientation:'from-image'}).catch(()=>null)||await toImg(URL.createObjectURL(f))}catch{IMQ={err:'الصورة دي مش بتتقري. جرّب صورة تانية.'};draw();return}
+ const c0=document.createElement('canvas'),k=Math.min(1,480/Math.max(bm.width,bm.height));c0.width=bm.width*k;c0.height=bm.height*k;c0.getContext('2d').drawImage(bm,0,0,c0.width,c0.height);IMQ.src=c0.toDataURL('image/jpeg',.8);
+ // 1) read the text
+ try{const w=await ocrWorker(say);say('بيقرأ الأرقام والكلام المكتوب في الصورة…');const r=await w.recognize(ocrCanvas(bm));let ws=readWords(r.data.text);
+  if(!textHits(ws).length){const r2=await w.recognize(ocrCanvas(bm,2400));ws=[...new Set([...ws,...readWords(r2.data.text)])]}
+  IMQ.words=ws;IMQ.text=textHits(ws)}catch{IMQ.words=null;IMQ.text=[]}
+ IMQ.wait=IMQ.text.length?'':'بيقارن شكل الصورة بصور القطع…';draw();
+ // 2) the look
+ try{await loadModel(t=>{IMQ.vwait=t;draw()});if(!EMB||EMB.length<D.filter(photoOf).length*0.9)await buildIndex(t=>{IMQ.vwait=t;draw()});
+  const qs=[vec(canv(c0)),vec(canv(c0,.8)),vec(canv(c0,.6))],sc=EMB.map(([p,v])=>{let best=-1;for(const q of qs){let d=0;for(let j=0;j<q.length;j++)d+=q[j]*v[j];best=Math.max(best,d/32767)}return[p,best]}).sort((a,b)=>b[1]-a[1]).slice(0,30);
+  IMQ.res=sc;IMQ.wait='';IMQ.vwait='';draw()}
+ catch{IMQ.vwait='';IMQ.wait='';IMQ.verr=navigator.onLine===false&&!MODEL?'المقارنة بالشكل محتاجة نت أول مرة.':'المقارنة بالشكل ما اشتغلتش.';draw()}}
+const imgView=()=>{const q=IMQ,vis=new Map((q.res||[]).map(([p,s])=>[p,s])),tx=q.text||[],txp=new Set(tx.map(x=>x[0]));
+ const tag=(i,html)=>row(i).replace('<span class="nm">',html+'<span class="nm">');
+ const tlist=tx.map(([p,[s,why]])=>{const i=D.find(d=>d.p===p);return i?tag(i,`<span class="tag ok">مكتوب في الصورة: <bdi dir="ltr">${E(why)}</bdi></span>${vis.has(p)?`<span class="tag">تشابه الشكل ${Math.max(0,Math.round(vis.get(p)*100))}%</span>`:''}`):''}).join('');
+ const vlist=(q.res||[]).filter(([p])=>!txp.has(p)).slice(0,tx.length?8:20).map(([p,s])=>{const i=D.find(d=>d.p===p);return i?tag(i,`<span class="tag ${s>.75?'ok':''}">تشابه الشكل ${Math.max(0,Math.round(s*100))}%</span>`):''}).join('');
+ return`<div class="imq">${q.src?`<img alt="الصورة اللي بتدوّر بيها" src="${q.src}">`:''}<div><h2>بحث بالصورة</h2>${q.wait?`<p class="hint" role="status">${E(q.wait)}</p>`:q.err?`<p class="hint" role="alert">${E(q.err)}</p>`:''}
+ ${q.words?`<p class="hint">قريت من الصورة: ${q.words.length?q.words.slice(0,12).map(w=>`<bdi dir="ltr" class="tag">${E(w)}</bdi>`).join(' '):'مفيش أرقام أو كلام واضح. صوّر الليبل أو الرقم من قريب وفي نور كويس.'}</p>`:''}<button class="btn" id="camq2">صورة تانية</button></div></div>
+ ${tx.length?`<h2>مطابقة للمكتوب في الصورة</h2><p class="hint">لقيت ${tx.length} قطعة فيها رقم أو كود من اللي في الصورة، الأقرب الأول.</p><ul class="list">${tlist}</ul>`:q.words&&!q.wait?'<p class="hint">مفيش قطعة فيها نفس الأرقام اللي في الصورة، فدي النتايج بالشكل بس.</p>':''}
+ ${q.vwait?`<p class="hint" role="status">${E(q.vwait)}</p>`:''}${q.verr?`<p class="hint">${E(q.verr)}</p>`:''}
+ ${vlist?`<h2>${tx.length?'قطع تانية شبهها في الشكل':'شبهها في الشكل'}</h2><ul class="list">${vlist}</ul><p class="hint">المقارنة بالشكل بتشمل القطع اللي ليها صورة بس (${EMB?.length||0} قطعة). راجع البارت نمبر قبل الصرف أو الطلب.</p>`:''}`};
 // check from a link: ?imgtest=PARTNO searches with that part's own photo
 setTimeout(()=>loadedP.then(()=>setTimeout(async()=>{const t=new URLSearchParams(location.search).get('imgtest'),i=t&&D.find(d=>d.p===t),b=photoOf(i);if(b)imgSearch(await (await fetch('data:image/jpeg;base64,'+b)).blob())},2500)),0);
 document.addEventListener('change',e=>{if(e.target.id==='camf'&&e.target.files[0])imgSearch(e.target.files[0])});
