@@ -40,7 +40,10 @@ async function handle(req, env) {
     const cors = { 'Access-Control-Allow-Origin': ALLOW.includes(origin) ? origin : ALLOW[0], 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' };
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
-    if (req.method !== 'POST') return out({ ok: true, msg: 'Electrical Stock AI is running' });
+    const raw = String(env.GEMINI_KEY || (MY_KEY !== 'PASTE_KEY_HERE' ? MY_KEY : ''));
+    const km = raw.match(/AIza[0-9A-Za-z_\-]{20,}/);
+    const key = km ? km[0] : '';
+    if (req.method !== 'POST') return out({ ok: true, msg: 'Electrical Stock AI is running', engine: key ? 'gemini' : (env.AI ? 'cloudflare' : 'none'), key_found: !!key, key_chars: raw.length });
     if (!ALLOW.includes(origin)) return out({ error: 'origin' }, 403);
     let b; try { b = await req.json() } catch { return out({ error: 'bad json' }, 400) }
     const img = String(b.image || '');
@@ -52,10 +55,7 @@ async function handle(req, env) {
       if (!c) return out({ matches: [] });
       prompt = PICK(c);
     }
-    const raw = String(env.GEMINI_KEY || (MY_KEY !== 'PASTE_KEY_HERE' ? MY_KEY : ''));
-    const m = raw.match(/AIza[0-9A-Za-z_\-]{20,}/);
-    const key = m ? m[0] : '';
-    let t;
+    let t, engine = '', gerr = '';
     if (key) {
       const body = JSON.stringify({
         contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: prompt }] }],
@@ -67,10 +67,16 @@ async function handle(req, env) {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body });
         if (r.status !== 404 && r.status !== 429) break;
       }
-      if (!r.ok) return out({ error: 'gemini ' + r.status, detail: (await r.text()).slice(0, 300) }, 502);
-      const j = await r.json();
-      t = j?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '{}';
-    } else if (env.AI) {
+      if (r.ok) {
+        const j = await r.json();
+        t = j?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '{}';
+        engine = 'gemini';
+      } else {
+        gerr = 'gemini ' + r.status + ': ' + (await r.text()).slice(0, 200);
+        if (!env.AI) return out({ error: gerr }, 502);
+      }
+    }
+    if (!engine && env.AI) {
       const MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
       const ask = () => env.AI.run(MODEL, {
         messages: [{ role: 'system', content: 'You answer with one JSON object only, no other text.' }, { role: 'user', content: prompt }],
@@ -80,10 +86,11 @@ async function handle(req, env) {
         if (/agree|5016|license/i.test(String(e && e.message))) { await env.AI.run(MODEL, { prompt: 'agree' }); res = await ask() } else throw e;
       }
       t = typeof res?.response === 'string' ? res.response : JSON.stringify(res?.response || {});
-    } else {
+      engine = 'cloudflare';
+    } else if (!engine) {
       return out({ error: 'no key: ضيف Workers AI binding باسم AI أو حط مفتاح Gemini في السطر 2' }, 500);
     }
     const jm = String(t).match(/\{[\s\S]*\}/);
-    try { return out(JSON.parse(jm ? jm[0] : t)) } catch { return out({ error: 'parse', raw: String(t).slice(0, 300) }, 502) }
+    try { return out({ ...JSON.parse(jm ? jm[0] : t), engine, gemini_error: gerr || undefined }) } catch { return out({ error: 'parse', raw: String(t).slice(0, 300), engine }, 502) }
   }
 }
