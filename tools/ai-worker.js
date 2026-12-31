@@ -47,7 +47,7 @@ async function handle(req, env) {
     const aName = Object.keys(env).find(k => /anthropic|claude/i.test(k) && typeof env[k] === 'string') || 'ANTHROPIC_KEY';
     const araw = String(env[aName] || '');
     const ck = (araw.match(/sk-ant-[0-9A-Za-z_\-]{20,}/) || araw.split(/[\s"'=:,;]+/).filter(x => /^[0-9A-Za-z_.\-]{40,200}$/.test(x)) || [''])[0] || '';
-    if (req.method !== 'POST') return out({ ok: true, msg: 'Electrical Stock AI is running', engine: ck ? 'claude' : key ? 'gemini' : (env.AI ? 'cloudflare' : 'none'), claude_key_found: !!ck, claude_key_name: env[aName] ? aName : 'missing', claude_key_chars: araw.length, claude_key_ok_start: /^\s*sk-ant-/.test(araw), env_names: Object.keys(env), key_found: !!key, key_type: km ? 'AIza' : (tok ? 'other' : 'none'), key_chars: raw.length, used_chars: key.length });
+    if (req.method !== 'POST') return out({ ok: true, msg: 'Electrical Stock AI is running', engine: ck ? 'claude' : key ? 'gemini' : (env.AI ? 'cloudflare' : 'none'), claude_key_found: !!ck, claude_key_name: env[aName] ? aName : 'missing', claude_key_chars: araw.length, claude_key_ok_start: /^\s*sk-ant-/.test(araw), env_names: Object.keys(env).map(k => /sk-|AIza|^[A-Za-z0-9_.\-]{30,}$/.test(k) ? 'KEY_PUT_IN_NAME_FIELD' : k), key_found: !!key, key_type: km ? 'AIza' : (tok ? 'other' : 'none'), key_chars: raw.length, used_chars: key.length });
     if (!ALLOW.includes(origin)) return out({ error: 'origin' }, 403);
     let b; try { b = await req.json() } catch { return out({ error: 'bad json' }, 400) }
     const img = String(b.image || '');
