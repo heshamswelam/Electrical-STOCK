@@ -401,7 +401,7 @@ const textHits=ws=>{const sc=new Map();for(const i of D){let s=0,why='';for(cons
   if(i.ids.includes(w)||NX[i.p]?.includes(w))v=100+w.length;else if(w.length>=5&&hasD(w)&&i.h.includes(w))v=40+w.length;else if(w.length>=4&&hasD(w)&&i.ids.some(id=>id.length>=4&&w.includes(id)))v=35;else if(w.length>=7&&!hasD(w)&&i.h.includes(w))v=6;
   if(v>0){s+=v;if(!why||v>=100)why=w}}if(s>=35)sc.set(i.p,[s,why])}const r=[...sc].sort((a,b)=>b[1][0]-a[1][0]);const top=r[0]?.[1][0]||0;return r.filter(x=>x[1][0]>=(top>=100?Math.min(100,top*.6):35)).slice(0,20)};
 const AIURL=()=>window.AI_URL||'';
-async function aiCall(body){const r=await fetch(AIURL(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||r.status);return j}
+async function aiCall(body){const r=await fetch(AIURL(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let j;try{j=await r.json()}catch{throw new Error('HTTP '+r.status)}if(!r.ok||j.error)throw new Error((j.error||r.status)+(j.detail?' '+j.detail:''));return j}
 const kwHits=a=>{const kw=[...new Set([a.type_en,...(a.keywords_en||[])].join(' ').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!/^(the|and|for|with|part|module|electrical|industrial)$/.test(w)))],br=(a.brand||'').toLowerCase().split(/[^a-z]+/)[0]||'';
  if(!kw.length&&!br)return[];return D.map(i=>{const h=(i.b+' '+i.n+' '+i.t).toLowerCase();let s=br&&br.length>=3&&h.includes(br)?3:0;for(const w of kw)if(h.includes(w))s+=2;return[i.p,s]}).filter(x=>x[1]>=4).sort((a,b)=>b[1]-a[1]).slice(0,30)};
 async function imgSearch(f){const say=t=>{IMQ={...(IMQ||{}),wait:t};$('q').value='';draw()};IMQ={src:'',wait:'بيقرأ الصورة…',res:null,text:null,words:null,ai:null,aierr:''};draw();scrollTo(0,0);
@@ -414,7 +414,7 @@ async function imgSearch(f){const say=t=>{IMQ={...(IMQ||{}),wait:t};$('q').value
   IMQ.words=ws;IMQ.text=textHits(ws);IMQ.ai={sum:a.summary_ar||'',brand:a.brand||'',type:a.type_en||'',picks:null};say('الذكاء الاصطناعي بيدوّر على القطعة في المخزن…');
   const cand=[...new Set([...IMQ.text.map(x=>x[0]),...kwHits(a).map(x=>x[0])])].slice(0,50).map(p=>D.find(d=>d.p===p)).filter(Boolean);
   if(cand.length){const m=await aiCall({image:img,mode:'pick',candidates:cand.map(i=>({p:i.p,b:i.b,n:i.n+(i.t&&i.t!==i.n?' / '+i.t:'')}))});IMQ.ai.picks=(m.matches||[]).filter(x=>D.some(d=>d.p===x.p)).map(x=>[x.p,+x.conf||0,x.why_ar||''])}else IMQ.ai.picks=[];
-  aiDone=true}catch(e){IMQ.aierr='الذكاء الاصطناعي مردّش دلوقتي، فكمّلت بالقراءة العادية.'}}
+  aiDone=true}catch(e){IMQ.aierr='الذكاء الاصطناعي مردّش دلوقتي، فكمّلت بالقراءة العادية. ('+String(e&&e.message||e).slice(0,160)+')'}}
  // 1) read the text
  if(!aiDone)try{const w=await ocrWorker(say);say('بيقرأ الأرقام والكلام المكتوب في الصورة…');const r=await w.recognize(ocrCanvas(bm));let ws=readWords(r.data.text);
   for(const [mx,rot] of [[2400,0],[1600,90],[1600,270]]){if(textHits(ws).length)break;say(rot?'بيقرأ الكلام المكتوب بالعرض…':'بيقرأ الصورة بدقة أعلى…');const r2=await w.recognize(ocrCanvas(bm,mx,rot));ws=[...new Set([...ws,...readWords(r2.data.text)])]}
