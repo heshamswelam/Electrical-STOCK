@@ -396,9 +396,10 @@ const readWords=t=>{const raw=String(t).toUpperCase().split(/[\s,;:()\[\]{}"'|]+
   if(/^\d{2,4}$/.test(w)&&/^\d{2,4}$/.test(raw[k+1]||'')){out.add(norm(w+raw[k+1]));if(/^\d{2,4}$/.test(raw[k+2]||''))out.add(norm(w+raw[k+1]+raw[k+2]))}
   if(/\d/.test(n)&&n.replace(/\D/g,'').length>=n.length/2){const v=n.replace(/[IL]/g,'1').replace(/S/g,'5').replace(/B/g,'8').replace(/Z/g,'2').replace(/G/g,'6');if(v!==n)out.add(v)}});
  return [...out].filter(w=>(w.replace(/\D/g,'').length>=2||w.length>=5)&&w.length>=3&&!/^(0+|1+|24V|230V|400V|50HZ|60HZ)$/.test(w)).slice(0,40)};
+const hasD=w=>/[1-9]/.test(w)||(w.match(/0/g)||[]).length>=2;
 const textHits=ws=>{const sc=new Map();for(const i of D){let s=0,why='';for(const w of ws){let v=0;
-  if(i.ids.includes(w)||NX[i.p]?.includes(w))v=100+w.length;else if(w.length>=5&&/\d/.test(w)&&i.h.includes(w))v=40+w.length;else if(w.length>=4&&/\d/.test(w)&&i.ids.some(id=>id.length>=4&&w.includes(id)))v=35;else if(w.length>=7&&/^[A-Z]+$/.test(w)&&i.h.includes(w))v=6;
-  if(v>0){s+=v;if(!why||v>=100)why=w}}if(s>=35)sc.set(i.p,[s,why])}return [...sc].sort((a,b)=>b[1][0]-a[1][0]).slice(0,20)};
+  if(i.ids.includes(w)||NX[i.p]?.includes(w))v=100+w.length;else if(w.length>=5&&hasD(w)&&i.h.includes(w))v=40+w.length;else if(w.length>=4&&hasD(w)&&i.ids.some(id=>id.length>=4&&w.includes(id)))v=35;else if(w.length>=7&&!hasD(w)&&i.h.includes(w))v=6;
+  if(v>0){s+=v;if(!why||v>=100)why=w}}if(s>=35)sc.set(i.p,[s,why])}const r=[...sc].sort((a,b)=>b[1][0]-a[1][0]);const top=r[0]?.[1][0]||0;return r.filter(x=>x[1][0]>=(top>=100?Math.min(100,top*.6):35)).slice(0,20)};
 async function imgSearch(f){const say=t=>{IMQ={...(IMQ||{}),wait:t};$('q').value='';draw()};IMQ={src:'',wait:'بيقرأ الصورة…',res:null,text:null,words:null};draw();scrollTo(0,0);
  let bm;try{bm=await createImageBitmap(f,{imageOrientation:'from-image'}).catch(()=>null)||await toImg(URL.createObjectURL(f))}catch{IMQ={err:'الصورة دي مش بتتقري. جرّب صورة تانية.'};draw();return}
  const c0=document.createElement('canvas'),k=Math.min(1,480/Math.max(bm.width,bm.height));c0.width=bm.width*k;c0.height=bm.height*k;c0.getContext('2d').drawImage(bm,0,0,c0.width,c0.height);IMQ.src=c0.toDataURL('image/jpeg',.8);
