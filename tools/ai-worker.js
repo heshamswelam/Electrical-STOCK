@@ -1,6 +1,6 @@
 // Cloudflare Worker: يوصّل تطبيق Electrical Stock بـ Gemini من غير ما المفتاح يبان في التطبيق.
 // الإعداد: Settings > Variables and Secrets > أضف Secret اسمه GEMINI_KEY (مفتاحك من aistudio.google.com).
-// اختياري: متغير MODEL (الافتراضي gemini-2.5-flash).
+// اختياري: متغير MODEL لو عايز موديل معيّن (الافتراضي gemini-3.5-flash ولو مش متاح gemini-2.5-flash).
 const ALLOW = ['https://heshamswelam.github.io'];
 
 const READ = `You are looking at a photo of an industrial electrical / automation spare part (or its label, box or nameplate).
@@ -40,14 +40,16 @@ export default {
       if (!c) return out({ matches: [] });
       prompt = PICK(c);
     }
-    const model = env.MODEL || 'gemini-2.5-flash';
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
-      body: JSON.stringify({
-        contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
-      })
+    const body = JSON.stringify({
+      contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: prompt }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
     });
+    let r;
+    for (const model of [env.MODEL, 'gemini-3.5-flash', 'gemini-2.5-flash'].filter(Boolean)) {
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY }, body });
+      if (r.status !== 404 && r.status !== 429) break;
+    }
     if (!r.ok) return out({ error: 'gemini ' + r.status, detail: (await r.text()).slice(0, 300) }, 502);
     const j = await r.json();
     const t = j?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '{}';
