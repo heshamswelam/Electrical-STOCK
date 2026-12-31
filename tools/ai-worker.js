@@ -1,4 +1,4 @@
-// اختياري: مفتاح Gemini في السطر 2. لو سبته زي ما هو، السيرفر بيستخدم ذكاء Cloudflare (Workers AI) ومش محتاج مفتاح.
+// الترتيب: Claude (Secret اسمه ANTHROPIC_KEY) ← Gemini (GEMINI_KEY أو السطر 2) ← ذكاء Cloudflare (binding اسمه AI).
 const MY_KEY = "PASTE_KEY_HERE";
 
 // Cloudflare Worker: يوصّل تطبيق Electrical Stock بـ Gemini من غير ما المفتاح يبان في التطبيق.
@@ -44,7 +44,8 @@ async function handle(req, env) {
     const km = raw.match(/AIza[0-9A-Za-z_\-]{20,}/);
     const tok = raw.split(/[\s"'=:,;]+/).filter(x => /^[0-9A-Za-z_.\-]{30,120}$/.test(x)).pop() || '';
     const key = km ? km[0] : tok;
-    if (req.method !== 'POST') return out({ ok: true, msg: 'Electrical Stock AI is running', engine: key ? 'gemini' : (env.AI ? 'cloudflare' : 'none'), key_found: !!key, key_type: km ? 'AIza' : (tok ? 'other' : 'none'), key_chars: raw.length, used_chars: key.length });
+    const ck = (String(env.ANTHROPIC_KEY || '').match(/sk-ant-[0-9A-Za-z_\-]{20,}/) || [''])[0];
+    if (req.method !== 'POST') return out({ ok: true, msg: 'Electrical Stock AI is running', engine: ck ? 'claude' : key ? 'gemini' : (env.AI ? 'cloudflare' : 'none'), claude_key_found: !!ck, key_found: !!key, key_type: km ? 'AIza' : (tok ? 'other' : 'none'), key_chars: raw.length, used_chars: key.length });
     if (!ALLOW.includes(origin)) return out({ error: 'origin' }, 403);
     let b; try { b = await req.json() } catch { return out({ error: 'bad json' }, 400) }
     const img = String(b.image || '');
@@ -56,8 +57,24 @@ async function handle(req, env) {
       if (!c) return out({ matches: [] });
       prompt = PICK(c);
     }
-    let t, engine = '', gerr = '';
-    if (key) {
+    let t, engine = '', gerr = '', cerr = '';
+    if (ck) {
+      for (const model of [env.CLAUDE_MODEL, 'claude-haiku-5-5', 'claude-sonnet-5-5'].filter(Boolean)) {
+        const r = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-api-key': ck, 'anthropic-version': '2023-06-01' },
+          body: JSON.stringify({ model, max_tokens: 1000, temperature: 0,
+            system: 'You read industrial part labels very carefully. Answer with one JSON object only, no other text.',
+            messages: [{ role: 'user', content: [
+              { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img } },
+              { type: 'text', text: prompt }] }] })
+        });
+        if (r.ok) { const j = await r.json(); t = (j.content || []).map(c => c.text || '').join(''); engine = 'claude'; break }
+        cerr = 'claude ' + r.status + ': ' + (await r.text()).slice(0, 200);
+        if ([400, 401, 403].includes(r.status) && !/model/i.test(cerr)) break;
+      }
+    }
+    if (!engine && key) {
       const body = JSON.stringify({
         contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: prompt }] }],
         generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
@@ -74,7 +91,6 @@ async function handle(req, env) {
         engine = 'gemini';
       } else {
         gerr = 'gemini ' + r.status + ': ' + (await r.text()).slice(0, 200);
-        if (!env.AI) return out({ error: gerr }, 502);
       }
     }
     if (!engine && env.AI) {
@@ -89,9 +105,10 @@ async function handle(req, env) {
       t = typeof res?.response === 'string' ? res.response : JSON.stringify(res?.response || {});
       engine = 'cloudflare';
     } else if (!engine) {
+      if (cerr || gerr) return out({ error: cerr || gerr }, 502);
       return out({ error: 'no key: ضيف Workers AI binding باسم AI أو حط مفتاح Gemini في السطر 2' }, 500);
     }
     const jm = String(t).match(/\{[\s\S]*\}/);
-    try { return out({ ...JSON.parse(jm ? jm[0] : t), engine, gemini_error: gerr || undefined }) } catch { return out({ error: 'parse', raw: String(t).slice(0, 300), engine }, 502) }
+    try { return out({ ...JSON.parse(jm ? jm[0] : t), engine, gemini_error: (engine !== 'claude' && (cerr || gerr)) || undefined }) } catch { return out({ error: 'parse', raw: String(t).slice(0, 300), engine }, 502) }
   }
 }
