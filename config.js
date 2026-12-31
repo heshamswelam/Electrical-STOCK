@@ -2,4 +2,4 @@
 window.FIREBASE = { databaseURL: "https://eletrical-stock-default-rtdb.firebaseio.com" };
 
 // لينك سيرفر الذكاء الاصطناعي (Cloudflare Worker). سيبه فاضي لو مش متفعّل.
-window.AI_URL = "";
+window.AI_URL = "https://stock.swelam60.workers.dev/";
