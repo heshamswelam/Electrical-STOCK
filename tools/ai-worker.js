@@ -1,3 +1,6 @@
+// ⬇️ الصق مفتاح Gemini بين علامتي التنصيص في السطر 2 (بدل الكلمة PASTE_KEY_HERE)
+const MY_KEY = "PASTE_KEY_HERE";
+
 // Cloudflare Worker: يوصّل تطبيق Electrical Stock بـ Gemini من غير ما المفتاح يبان في التطبيق.
 // الإعداد: Settings > Variables and Secrets > أضف Secret اسمه GEMINI_KEY (مفتاحك من aistudio.google.com).
 // اختياري: متغير MODEL لو عايز موديل معيّن (الافتراضي gemini-3.5-flash ولو مش متاح gemini-2.5-flash).
@@ -39,7 +42,7 @@ async function handle(req, env) {
     const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
     if (req.method !== 'POST') return out({ ok: true, msg: 'Electrical Stock AI is running' });
     if (!ALLOW.includes(origin)) return out({ error: 'origin' }, 403);
-    const raw = String(env.GEMINI_KEY || '');
+    const raw = String(env.GEMINI_KEY || (MY_KEY !== 'PASTE_KEY_HERE' ? MY_KEY : ''));
     const m = raw.match(/AIza[0-9A-Za-z_\-]{20,}/);
     const key = m ? m[0] : raw.replace(/[\s\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF"'`]/g, '');
     if (!key) return out({ error: 'no key' }, 500);
