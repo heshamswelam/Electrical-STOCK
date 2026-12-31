@@ -386,15 +386,16 @@ async function buildIndex(say){const have=new Map(),keys=await idb.keys().catch(
 // and looked up like a typed search; the look of the photo is used after that, to rank and to fill in.
 let OCRW=null;
 async function ocrWorker(say){if(OCRW)return OCRW;say('بيحمّل أداة قراءة الأرقام (مرة واحدة بس)…');
- await script('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');OCRW=await Tesseract.createWorker('eng');return OCRW}
-const ocrCanvas=(bm,max=1600)=>{const k=Math.min(2.5,max/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=bm.width*k;c.height=bm.height*k;const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.4)';x.drawImage(bm,0,0,c.width,c.height);return c};
+ await script('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');OCRW=await Tesseract.createWorker('eng');await OCRW.setParameters({tessedit_pageseg_mode:'11'});return OCRW}
+// rot: 0, 90 or 270 degrees, for text printed sideways on a module
+const ocrCanvas=(bm,max=1600,rot=0)=>{const k=Math.min(3,max/Math.max(bm.width,bm.height)),w=bm.width*k,h=bm.height*k,c=document.createElement('canvas');c.width=rot?h:w;c.height=rot?w:h;const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.4)';if(rot){x.translate(c.width/2,c.height/2);x.rotate(rot*Math.PI/180);x.drawImage(bm,-w/2,-h/2,w,h)}else x.drawImage(bm,0,0,w,h);return c};
 // words worth looking up: anything with a digit (part no., KL1418, 6ES7972-0BA41), long words, and spaced number groups joined (500 671 002)
 const readWords=t=>{const raw=String(t).toUpperCase().split(/[\s,;:()\[\]{}"'|]+/).map(w=>w.replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g,'')).filter(Boolean),out=new Set();
  raw.forEach((w,k)=>{const n=norm(w);if(n.length>=3&&/\d/.test(n)&&/[A-Z0-9]/.test(n))out.add(n);else if(n.length>=6&&/^[A-Z]+$/.test(n))out.add(n);
   {const n1=norm(raw[k+1]||''),n2=norm(raw[k+2]||'');if(/\d/.test(n)&&/\d/.test(n1)&&n.length<=8&&n1.length<=8){out.add(n+n1);if(/\d/.test(n2)&&n2.length<=8)out.add(n+n1+n2)}}
   if(/^\d{2,4}$/.test(w)&&/^\d{2,4}$/.test(raw[k+1]||'')){out.add(norm(w+raw[k+1]));if(/^\d{2,4}$/.test(raw[k+2]||''))out.add(norm(w+raw[k+1]+raw[k+2]))}
   if(/\d/.test(n)&&n.replace(/\D/g,'').length>=n.length/2){const v=n.replace(/[IL]/g,'1').replace(/S/g,'5').replace(/B/g,'8').replace(/Z/g,'2').replace(/G/g,'6');if(v!==n)out.add(v)}});
- return [...out].filter(w=>w.length>=3&&!/^(0+|1+|24V|230V|400V|50HZ|60HZ)$/.test(w)).slice(0,40)};
+ return [...out].filter(w=>(w.replace(/\D/g,'').length>=2||w.length>=5)&&w.length>=3&&!/^(0+|1+|24V|230V|400V|50HZ|60HZ)$/.test(w)).slice(0,40)};
 const textHits=ws=>{const sc=new Map();for(const i of D){let s=0,why='';for(const w of ws){let v=0;
   if(i.ids.includes(w)||NX[i.p]?.includes(w))v=100+w.length;else if(w.length>=5&&/\d/.test(w)&&i.h.includes(w))v=40+w.length;else if(w.length>=4&&/\d/.test(w)&&i.ids.some(id=>id.length>=4&&w.includes(id)))v=35;else if(w.length>=7&&/^[A-Z]+$/.test(w)&&i.h.includes(w))v=6;
   if(v>0){s+=v;if(!why||v>=100)why=w}}if(s>=35)sc.set(i.p,[s,why])}return [...sc].sort((a,b)=>b[1][0]-a[1][0]).slice(0,20)};
@@ -403,7 +404,7 @@ async function imgSearch(f){const say=t=>{IMQ={...(IMQ||{}),wait:t};$('q').value
  const c0=document.createElement('canvas'),k=Math.min(1,480/Math.max(bm.width,bm.height));c0.width=bm.width*k;c0.height=bm.height*k;c0.getContext('2d').drawImage(bm,0,0,c0.width,c0.height);IMQ.src=c0.toDataURL('image/jpeg',.8);
  // 1) read the text
  try{const w=await ocrWorker(say);say('بيقرأ الأرقام والكلام المكتوب في الصورة…');const r=await w.recognize(ocrCanvas(bm));let ws=readWords(r.data.text);
-  if(!textHits(ws).length){const r2=await w.recognize(ocrCanvas(bm,2400));ws=[...new Set([...ws,...readWords(r2.data.text)])]}
+  for(const [mx,rot] of [[2400,0],[1600,90],[1600,270]]){if(textHits(ws).length)break;say(rot?'بيقرأ الكلام المكتوب بالعرض…':'بيقرأ الصورة بدقة أعلى…');const r2=await w.recognize(ocrCanvas(bm,mx,rot));ws=[...new Set([...ws,...readWords(r2.data.text)])]}
   IMQ.words=ws;IMQ.text=textHits(ws)}catch{IMQ.words=null;IMQ.text=[]}
  IMQ.wait=IMQ.text.length?'':'بيقارن شكل الصورة بصور القطع…';draw();
  // 2) the look
