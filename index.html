@@ -422,7 +422,7 @@ const imgView=()=>{const q=IMQ,vis=new Map((q.res||[]).map(([p,s])=>[p,s])),tx=q
  ${q.vwait?`<p class="hint" role="status">${E(q.vwait)}</p>`:''}${q.verr?`<p class="hint">${E(q.verr)}</p>`:''}
  ${vlist?`<h2>${tx.length?'قطع تانية شبهها في الشكل':'شبهها في الشكل'}</h2><ul class="list">${vlist}</ul><p class="hint">المقارنة بالشكل بتشمل القطع اللي ليها صورة بس (${EMB?.length||0} قطعة). راجع البارت نمبر قبل الصرف أو الطلب.</p>`:''}`};
 // check from a link: ?imgtest=PARTNO searches with that part's own photo
-setTimeout(()=>loadedP.then(()=>setTimeout(async()=>{const t=new URLSearchParams(location.search).get('imgtest'),i=t&&D.find(d=>d.p===t),b=photoOf(i);if(b)imgSearch(await (await fetch('data:image/jpeg;base64,'+b)).blob())},2500)),0);
+setTimeout(()=>loadedP.then(()=>setTimeout(async()=>{const t=new URLSearchParams(location.search).get('imgtest'),i=t&&D.find(d=>d.p===t),b=photoOf(i);if(b)imgSearch(await (await fetch('data:image/jpeg;base64,'+b)).blob());const tx=new URLSearchParams(location.search).get('imgtxt');if(tx){const c=document.createElement('canvas');c.width=900;c.height=300;const x=c.getContext('2d');x.fillStyle='#ddd';x.fillRect(0,0,900,300);x.fillStyle='#111';x.font='bold 64px Arial';x.fillText(tx,40,120);x.font='36px Arial';x.fillText('BECKHOFF  24V DC',40,200);c.toBlob(bl=>imgSearch(bl),'image/jpeg',.9)}},2500)),0);
 document.addEventListener('change',e=>{if(e.target.id==='camf'&&e.target.files[0])imgSearch(e.target.files[0])});
 document.addEventListener('click',e=>{if(e.target.closest('#camq2')){$('camf').value='';$('camf').click()}});
 function draw(){if(!D.length)return;tabs();const s=$('q').value.trim(),m=$('main');$('clr').hidden=!$('q').value&&!IMQ;
