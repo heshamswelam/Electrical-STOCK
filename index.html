@@ -624,7 +624,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.dataset.f==='lq'){lq
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList?.contains('ialt')){e.preventDefault();addAlt(pick.p)}if(e.key==='Enter'&&e.target.classList?.contains('ibin')){e.preventDefault();saveBin(pick.p)}});
 $('q').addEventListener('input',()=>{IMQ=null;msg=amsg=omsg=null;askDel='';shown=60;draw();window.claude?.hot?.snapshot?.(()=>({q:$('q').value,view}))});
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['home','need','ordered','low','all','one','log'].includes(v)&&v!==view)go(v)});
-const start=s=>{if(s?.q)$('q').value=s.q;const v=s?.view||location.hash.slice(1);if(['home','need','ordered','low','all','one','log'].includes(v))view=v;draw()};
+const start=s=>{if(s?.q)$('q').value=s.q;{const q0=new URLSearchParams(location.search).get('q');if(q0){$('q').value=q0.slice(0,60);view='all'}}const v=s?.view||location.hash.slice(1);if(['home','need','ordered','low','all','one','log'].includes(v))view=v;draw()};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
 const stamp=()=>{$('upd').textContent='آخر شيت: '+fmt(meta.updated)+' · اتحدّث '+stampOf(born)[1]+(CFG&&dbOff?' · من غير نت، آخر نسخة على الجهاز'+(OUT.length?` · ${OUT.length} صرف مستني النت`:''):'')};
 const script=u=>new Promise((y,n)=>{const x=document.createElement('script');x.src=u;x.onload=y;x.onerror=n;document.head.append(x)});
